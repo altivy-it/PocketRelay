@@ -17,6 +17,7 @@ using Altivy.PocketRelay.Application.Security;
 using Altivy.PocketRelay.Application.Sessions;
 using Altivy.PocketRelay.Channels.Teams;
 using Altivy.PocketRelay.Persistence.Sqlite;
+using Microsoft.Extensions.Configuration.Memory;
 using Microsoft.Extensions.Options;
 
 namespace Altivy.PocketRelay.Host;
@@ -26,17 +27,44 @@ internal static class PocketRelayServiceRegistration
 {
     public const string EnvironmentPrefix = "RELAY_";
 
+    public const string EnvFileSwitch = "--env-file";
+
     public static HostApplicationBuilder CreateBuilder(string[] args)
     {
+        var (rest, envFile) = ExtractEnvFile(args);
+
         // appsettings.json acompanha o binario; o diretorio atual do processo nao e confiavel.
         var builder = Microsoft.Extensions.Hosting.Host.CreateApplicationBuilder(new HostApplicationBuilderSettings
         {
-            Args = args,
+            Args = rest,
             ContentRootPath = AppContext.BaseDirectory,
         });
+
+        // --env-file <relay.env>: a mesma configuracao do servico, sem "set -a; . relay.env". Fica
+        // logo depois do appsettings, entao variaveis de ambiente e argumentos continuam valendo mais.
+        if (envFile is not null)
+        {
+            var sources = builder.Configuration.Sources;
+            var position = sources.Select((source, index) => (source, index)).LastOrDefault(pair => pair.source is FileConfigurationSource).index + 1;
+            sources.Insert(position, new MemoryConfigurationSource { InitialData = Setup.EnvFile.Load(envFile).ToConfiguration(EnvironmentPrefix) });
+        }
+
         _ = builder.Configuration.AddEnvironmentVariables(EnvironmentPrefix);
         _ = builder.Services.AddRelay();
         return builder;
+    }
+
+    /// <summary>Separa <c>--env-file &lt;arquivo&gt;</c> dos demais argumentos.</summary>
+    internal static (string[] Arguments, string? EnvFile) ExtractEnvFile(string[] args)
+    {
+        var index = Array.IndexOf(args, EnvFileSwitch);
+        if (index < 0)
+            return (args, null);
+
+        if (index + 1 >= args.Length || !File.Exists(args[index + 1]))
+            throw new ArgumentException($"{EnvFileSwitch} exige um arquivo existente (ex.: ~/.config/relay/relay.env).", nameof(args));
+
+        return ([.. args.Where((_, position) => position != index && position != index + 1)], Path.GetFullPath(args[index + 1]));
     }
 
     public static IServiceCollection AddRelay(this IServiceCollection services)

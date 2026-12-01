@@ -1,6 +1,18 @@
 using Altivy.PocketRelay.Host;
 using Altivy.PocketRelay.Host.Diagnostics;
+using Altivy.PocketRelay.Host.Setup;
 using Altivy.PocketRelay.Agents.AgentHost.Discovery;
+
+if (!OperatingSystem.IsWindows() && SetupCommands.IsRequested(args))
+{
+    using var setupCancellation = new CancellationTokenSource();
+    Console.CancelKeyPress += (_, eventArgs) =>
+    {
+        eventArgs.Cancel = true;
+        setupCancellation.Cancel();
+    };
+    return await SetupCommands.RunAsync(args, setupCancellation.Token);
+}
 
 if (ChatDiscoveryCommand.IsRequested(args))
     return await ChatDiscoveryCommand.RunAsync(args, Console.Out, Console.Error, CancellationToken.None);

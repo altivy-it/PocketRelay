@@ -25,6 +25,82 @@ Se a sua empresa não permite instalar um programa novo no servidor, use a
 - Um **canal de mensagens** configurado: hoje o [Microsoft Teams](canais/teams.md).
 - Opcional: `gh` autenticado (`gh auth login`) para baixar e conferir a release pelo terminal.
 
+## Instalação guiada (recomendado)
+
+O próprio executável traz um assistente que faz os passos 3 a 5 desta página, mais os hooks do
+modo ausente, sem sudo:
+
+1. **Crie o canal** ([passo 1](#1-criar-o-canal)): o Workflow do Teams é o único passo manual.
+2. **Baixe, confira e rode o assistente** a partir do pacote extraído numa pasta temporária:
+
+   ```bash
+   V=$(gh release view -R altivy-it/PocketRelay --json tagName --jq .tagName | sed 's/^v//')
+   RID=linux-x64           # ou linux-arm64
+   D=$(mktemp -d) && cd "$D"
+   gh release download "v$V" -R altivy-it/PocketRelay -p "pocket-relay-$RID.tar.gz" -p SHA256SUMS
+   sha256sum --check --ignore-missing SHA256SUMS
+   gh attestation verify "pocket-relay-$RID.tar.gz" -R altivy-it/PocketRelay
+   mkdir pacote && tar -xzf "pocket-relay-$RID.tar.gz" -C pacote
+   ./pacote/Altivy.PocketRelay.Host setup
+   cd ~ && rm -r "$D"
+   ```
+
+O assistente:
+
+- copia a versão para `~/.local/lib/pocketrelay/<versão>` e aponta `current`;
+- pergunta o modo (serviço de usuário ou [container](container.md)), a URL do Workflow **sem
+  mostrá-la na tela**, os IDs Entra (sugeridos pelo `az`, se estiver logado), os agentes e a pasta
+  de projetos;
+- gera a chave HMAC e grava `relay.env`, `workflow.url` e `correlation.key` com `chmod 600`. Se já
+  existir configuração, ela só é trocada se você pedir, com cópia de segurança;
+- valida com o mesmo validador do serviço e, se você quiser, envia um cartão de teste ao Teams
+  e prova o Claude Code numa pasta;
+- instala e inicia o serviço (ou monta e sobe o container), espera `Relay iniciado` no log e
+  tenta ligar o linger;
+- cria o comando `~/.local/bin/pocket-relay` e, com o modo ausente, o `pocket-relay-hook` e os
+  hooks no `~/.claude/settings.json`, sem apagar os seus.
+
+Depois, o dia a dia (com `~/.local/bin` no `PATH`):
+
+| Comando | O que faz |
+| --- | --- |
+| `pocket-relay doctor` | Confere versão, permissões dos secrets, configuração, agentes, serviço ou container e hooks, e diz o que corrigir. Não altera nada. |
+| `pocket-relay upgrade [<versão>]` | Baixa a última estável (ou a versão pedida), confere SHA-256 e, com o `gh` logado, a atestação; ativa, reinicia e volta sozinho se o Relay não iniciar. |
+| `pocket-relay rollback [<versão>]` | Volta para uma versão instalada (padrão: a anterior). |
+| `pocket-relay uninstall [--purge]` | Remove serviço ou container, links, hooks do Pocket Relay e as versões. Configuração, banco e log só saem com `--purge`; as conversas em `~/.claude` ficam. |
+| `pocket-relay setup` | Roda o assistente de novo (reconfigurar, trocar de modo). |
+
+`upgrade`, `rollback` e `uninstall` pedem confirmação; `--yes` confirma direto. Versões
+anteriores à 0.3.0 não têm o assistente: para elas, use a instalação manual abaixo.
+
+### Sem perguntas (automação)
+
+`setup --answers <arquivo>` lê as respostas de um arquivo `POCKETRELAY_<CHAVE>=valor`; o que
+faltar fica no padrão da pergunta. Secrets nunca vão no arquivo: a URL do Workflow vem de um
+arquivo `chmod 600` indicado por `POCKETRELAY_WORKFLOW_URL_FILE`.
+
+```bash
+POCKETRELAY_MODE=service                     # ou container
+POCKETRELAY_WORKFLOW_URL_FILE=/caminho/privado/workflow.url
+POCKETRELAY_OBJECT_ID=<object-id-entra>
+POCKETRELAY_TENANT_ID=<tenant-id-entra>
+POCKETRELAY_AGENT_CLAUDE=true
+POCKETRELAY_AGENT_TERMINAL=false             # modo ausente (hooks)
+POCKETRELAY_AGENT_COPILOT=false
+POCKETRELAY_PROJECTS_DIR=/home/<usuario>/projetos
+POCKETRELAY_PROBE_TEAMS=false                # cartão de teste exige alguém para responder
+POCKETRELAY_START=true
+```
+
+Outras chaves: `RECONFIGURE`, `KEEP_WORKFLOW_URL`, `BEARER_TOKEN_FILE`, `INFO_BRANCH`,
+`COMPOSER`, `PROXY`, `PROBE_CLAUDE`, `PROBE_FOLDER`, `CLAUDE_HOOKS` e `ACTIVATE` (todas com o
+prefixo `POCKETRELAY_`).
+
+## Instalação manual
+
+Os mesmos passos, um a um, para quem prefere não usar o assistente ou instala uma versão
+anterior à 0.3.0.
+
 ## 1. Criar o canal
 
 Configure o Workflow do Teams seguindo [canais/teams.md](canais/teams.md#1-criar-o-workflow).
@@ -91,8 +167,8 @@ Antes de ligar o canal, prove que o agente funciona (custa um turno do modelo; o
 permissão é recusado e nada é gravado):
 
 ```bash
-set -a; . ~/.config/relay/relay.env; set +a
-~/.local/lib/pocketrelay/current/Altivy.PocketRelay.Host --probe-claude ~/projetos/<pasta-de-teste>
+~/.local/lib/pocketrelay/current/Altivy.PocketRelay.Host --probe-claude ~/projetos/<pasta-de-teste> \
+  --env-file ~/.config/relay/relay.env
 ```
 
 A saída mostra o pedido de permissão, `⛔ Recusado`, a resposta do agente e o comando

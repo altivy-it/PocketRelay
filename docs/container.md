@@ -15,6 +15,10 @@ bind mount:
 Fora isso, o container roda com o seu UID/GID, filesystem somente leitura, `cap_drop: ALL`,
 `no-new-privileges` e sem relabel SELinux das pastas do usuário.
 
+> **Atalho:** o assistente da [instalação guiada](instalacao.md#instalação-guiada-recomendado),
+> no modo `container`, grava o `container.env`, mostra a função `relay-compose` e sobe o
+> container. Os passos abaixo são o mesmo processo, feito à mão.
+
 ## Requisitos
 
 - Linux x64 ou arm64 com **Podman 4+** (rootless, recomendado) ou **Docker 24+**, com `compose`.

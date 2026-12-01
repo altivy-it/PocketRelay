@@ -1,0 +1,274 @@
+using Altivy.PocketRelay.Host.Setup;
+using Shouldly;
+using Xunit;
+
+namespace Altivy.PocketRelay.Tests.Setup;
+
+/// <summary>
+/// Subcomandos de instalação de ponta a ponta num HOME temporário: o pacote é copiado, a
+/// configuração gravada e validada, e systemd, loginctl e o Claude Code são dublês.
+/// </summary>
+[Trait("Category", "Unit")]
+[System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+public sealed class SetupCommandsTest : IDisposable
+{
+    private readonly SetupSandbox _sandbox = new();
+
+    public void Dispose() => _sandbox.Dispose();
+
+    private InstallLayout Layout => _sandbox.Layout;
+
+    [Fact]
+    public async Task SetupInstallsConfiguresAndStartsTheService()
+    {
+        (await RunAsync(["setup"], _sandbox.ServiceAnswers())).ShouldBe(0, _sandbox.Error.ToString());
+
+        Layout.CurrentVersion().ShouldBe(ProductVersion.Current);
+        File.Exists(Path.Combine(Layout.VersionDirectory(ProductVersion.Current), InstallLayout.HostExecutable)).ShouldBeTrue();
+        new FileInfo(Path.Combine(Layout.BinDirectory, InstallLayout.CommandLink)).LinkTarget.ShouldBe("../lib/pocketrelay/current/Altivy.PocketRelay.Host");
+
+        var env = EnvFile.Load(Layout.RelayEnv);
+        env.Get("RELAY_Relay__DryRun").ShouldBe("false");
+        env.Get("RELAY_Relay__Workflow__AllowedHost").ShouldBe("prod-01.example.test");
+        env.Get("RELAY_Relay__Workflow__AuthMode").ShouldBe("url-secret");
+        env.Get("RELAY_Relay__Responder__AllowedObjectId").ShouldBe(TestData.ObjectId);
+        env.Get("RELAY_Relay__Agents__0__Type").ShouldBe("claude-code");
+        env.Get("RELAY_Relay__Sessions__AllowedRoots__0").ShouldBe(_sandbox.Projects);
+        env.ToString().ShouldStartWith("# Exemplo comentado");
+        env.ToString().ShouldNotContain("segredo");
+
+        foreach (var secret in new[] { Layout.RelayEnv, Layout.CorrelationKey, Layout.WorkflowUrl, Layout.UnitFile })
+            File.GetUnixFileMode(secret).ShouldBe(PrivateFiles.PrivateFile, secret);
+
+        (await File.ReadAllTextAsync(Layout.WorkflowUrl)).ShouldContain("sig=segredo");
+        Convert.FromBase64String((await File.ReadAllTextAsync(Layout.CorrelationKey)).Trim()).Length.ShouldBe(32);
+        _sandbox.Runner.Calls.ShouldContain("systemctl --user enable pocket-relay.service");
+        _sandbox.Runner.Calls.ShouldContain("systemctl --user restart pocket-relay.service");
+        _sandbox.Output.ToString().ShouldContain("Serviço ativo");
+        _sandbox.Output.ToString().ShouldNotContain("segredo");
+    }
+
+    [Fact]
+    public async Task SetupAgainKeepsExistingConfigurationUnlessAsked()
+    {
+        _ = await RunAsync(["setup"], _sandbox.ServiceAnswers());
+        var before = await File.ReadAllTextAsync(Layout.RelayEnv);
+        var key = await File.ReadAllTextAsync(Layout.CorrelationKey);
+
+        (await RunAsync(["setup"], new Dictionary<string, string> { ["POCKETRELAY_PROBE_TEAMS"] = "false" }, InstalledLayout())).ShouldBe(0, _sandbox.Error.ToString());
+
+        (await File.ReadAllTextAsync(Layout.RelayEnv)).ShouldBe(before);
+        (await File.ReadAllTextAsync(Layout.CorrelationKey)).ShouldBe(key);
+        Directory.GetFiles(Layout.ConfigDirectory, "relay.env.bak-*").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task SetupStopsOnInvalidConfigurationWithoutStartingTheService()
+    {
+        var answers = _sandbox.ServiceAnswers();
+        answers["POCKETRELAY_AGENT_CLAUDE"] = "false";
+
+        (await RunAsync(["setup"], answers)).ShouldBe(1);
+
+        _sandbox.Error.ToString().ShouldContain("Escolha ao menos um agente");
+        _sandbox.Runner.Calls.ShouldNotContain(call => call.Contains("enable", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task SetupWithTerminalHooksRegistersClientAndClaudeSettings()
+    {
+        var answers = _sandbox.ServiceAnswers();
+        answers["POCKETRELAY_AGENT_TERMINAL"] = "true";
+        _ = Directory.CreateDirectory(Path.GetDirectoryName(Layout.ClaudeSettings)!);
+        await File.WriteAllTextAsync(Layout.ClaudeSettings, """{"model":"sonnet"}""");
+
+        (await RunAsync(["setup"], answers)).ShouldBe(0, _sandbox.Error.ToString());
+
+        new FileInfo(Path.Combine(Layout.BinDirectory, InstallLayout.HookExecutable)).LinkTarget.ShouldBe("../lib/pocketrelay/current/pocket-relay-hook");
+        var settings = await File.ReadAllTextAsync(Layout.ClaudeSettings);
+        settings.ShouldContain("pocket-relay-hook");
+        settings.ShouldContain("\"model\": \"sonnet\"");
+        _ = Directory.GetFiles(Path.GetDirectoryName(Layout.ClaudeSettings)!, "settings.json.bak-*").ShouldHaveSingleItem();
+    }
+
+    [Fact]
+    public async Task SetupInContainerModeWritesComposeVariables()
+    {
+        var answers = _sandbox.ServiceAnswers();
+        answers["POCKETRELAY_MODE"] = "container";
+        _ = _sandbox.Runner.With("podman");
+
+        (await RunAsync(["setup"], answers)).ShouldBe(0, _sandbox.Error.ToString());
+
+        var env = EnvFile.Load(Layout.ContainerEnv);
+        env.Get("RELAY_UID").ShouldBe("1000");
+        env.Get("RELAY_PROJECTS_DIR").ShouldBe(_sandbox.Projects);
+        env.Get("RELAY_IMAGE_TAG").ShouldBe(ProductVersion.Current);
+        File.Exists(Layout.UnitFile).ShouldBeFalse();
+        _sandbox.Runner.Calls.ShouldContain(call => call.StartsWith("podman compose --env-file", StringComparison.Ordinal) && call.EndsWith("up -d --build", StringComparison.Ordinal));
+        _sandbox.Output.ToString().ShouldContain("relay-compose() {");
+    }
+
+    [Fact]
+    public async Task DoctorReportsAHealthyInstallation()
+    {
+        _ = await RunAsync(["setup"], _sandbox.ServiceAnswers());
+        _ = _sandbox.Output.GetStringBuilder().Clear();
+
+        (await RunAsync(["doctor"], null, InstalledLayout())).ShouldBe(0, _sandbox.Output.ToString());
+
+        _sandbox.Output.ToString().ShouldContain("Nenhum problema encontrado");
+        _sandbox.Output.ToString().ShouldContain("2.1.332");
+    }
+
+    [Fact]
+    public async Task DoctorFlagsSecretsReadableByOthers()
+    {
+        _ = await RunAsync(["setup"], _sandbox.ServiceAnswers());
+        File.SetUnixFileMode(Layout.WorkflowUrl, PrivateFiles.PrivateFile | UnixFileMode.OtherRead);
+
+        (await RunAsync(["doctor"], null, InstalledLayout())).ShouldBe(1);
+
+        _sandbox.Output.ToString().ShouldContain($"chmod 600 {Layout.WorkflowUrl}");
+    }
+
+    [Fact]
+    public async Task UpgradeVerifiesActivatesAndRestarts()
+    {
+        _ = await RunAsync(["setup"], _sandbox.ServiceAnswers());
+        _ = _sandbox.Releases.Publish("9.0.0");
+
+        (await RunAsync(["upgrade"], null, InstalledLayout())).ShouldBe(0, _sandbox.Error.ToString());
+
+        Layout.CurrentVersion().ShouldBe("9.0.0");
+        Layout.InstalledVersions().ShouldBe(["9.0.0", ProductVersion.Current]);
+        var host = Path.Combine(Layout.VersionDirectory("9.0.0"), InstallLayout.HostExecutable);
+        (File.GetUnixFileMode(host) & UnixFileMode.UserExecute).ShouldNotBe(UnixFileMode.None);
+        _sandbox.Runner.Calls.ShouldContain("systemctl --user restart pocket-relay.service");
+        _sandbox.Output.ToString().ShouldContain("atestação não foi verificada");
+    }
+
+    [Fact]
+    public async Task UpgradeRefusesAPackageWithWrongChecksum()
+    {
+        _ = await RunAsync(["setup"], _sandbox.ServiceAnswers());
+        _ = _sandbox.Releases.Publish("9.0.0", corruptChecksum: true);
+
+        (await RunAsync(["upgrade"], null, InstalledLayout())).ShouldBe(1);
+
+        _sandbox.Error.ToString().ShouldContain("SHA-256");
+        Layout.CurrentVersion().ShouldBe(ProductVersion.Current);
+        Layout.InstalledVersions().ShouldBe([ProductVersion.Current]);
+    }
+
+    [Fact]
+    public async Task UpgradeRefusesWhenGhRejectsTheAttestation()
+    {
+        _ = await RunAsync(["setup"], _sandbox.ServiceAnswers());
+        _ = _sandbox.Releases.Publish("9.0.0");
+        _ = _sandbox.Runner.With("gh");
+        var handler = _sandbox.Runner.Handler;
+        _sandbox.Runner.Handler = call => call.StartsWith("gh attestation", StringComparison.Ordinal) ? new ProcessResult(1, string.Empty, "no attestations") : handler(call);
+
+        (await RunAsync(["upgrade"], null, InstalledLayout())).ShouldBe(1);
+
+        _sandbox.Error.ToString().ShouldContain("atestação");
+        Layout.CurrentVersion().ShouldBe(ProductVersion.Current);
+    }
+
+    [Fact]
+    public async Task UpgradeWithUnauthenticatedGhWarnsAndContinues()
+    {
+        _ = await RunAsync(["setup"], _sandbox.ServiceAnswers());
+        _ = _sandbox.Releases.Publish("9.0.0");
+        _ = _sandbox.Runner.With("gh");
+        var handler = _sandbox.Runner.Handler;
+        _sandbox.Runner.Handler = call => call == "gh auth status" ? new ProcessResult(1, string.Empty, "not logged in") : handler(call);
+
+        (await RunAsync(["upgrade"], null, InstalledLayout())).ShouldBe(0, _sandbox.Error.ToString());
+
+        _sandbox.Output.ToString().ShouldContain("gh não está autenticado");
+        _sandbox.Runner.Calls.ShouldNotContain(call => call.StartsWith("gh attestation", StringComparison.Ordinal));
+        Layout.CurrentVersion().ShouldBe("9.0.0");
+    }
+
+    [Fact]
+    public async Task UpgradeRollsBackWhenTheNewVersionDoesNotStart()
+    {
+        _ = await RunAsync(["setup"], _sandbox.ServiceAnswers());
+        _ = _sandbox.Releases.Publish("9.0.0");
+        _sandbox.ServiceStarts = false;
+
+        (await RunAsync(["upgrade"], null, InstalledLayout())).ShouldBe(1);
+
+        Layout.CurrentVersion().ShouldBe(ProductVersion.Current);
+        _sandbox.Error.ToString().ShouldContain("voltando para");
+    }
+
+    [Fact]
+    public async Task RollbackActivatesThePreviousVersion()
+    {
+        _ = await RunAsync(["setup"], _sandbox.ServiceAnswers());
+        _ = _sandbox.Releases.Publish("9.0.0");
+        _ = await RunAsync(["upgrade"], null, InstalledLayout());
+
+        (await RunAsync(["rollback"], null, InstalledLayout())).ShouldBe(0, _sandbox.Error.ToString());
+
+        Layout.CurrentVersion().ShouldBe(ProductVersion.Current);
+    }
+
+    [Fact]
+    public async Task UpgradeAndRollbackRefuseVersionsWithoutTheInstaller()
+    {
+        _ = await RunAsync(["setup"], _sandbox.ServiceAnswers());
+        _ = _sandbox.Releases.Publish("9.0.0");
+        _ = await RunAsync(["upgrade"], null, InstalledLayout());
+        _ = _sandbox.Releases.Publish("8.0.0", latest: false);
+        _sandbox.MinimumManagedVersion = "9.0.0";
+
+        (await RunAsync(["upgrade", "8.0.0"], null, InstalledLayout())).ShouldBe(1);
+        (await RunAsync(["rollback"], null, InstalledLayout())).ShouldBe(1);
+
+        _sandbox.Error.ToString().ShouldContain("anterior ao instalador");
+        Layout.CurrentVersion().ShouldBe("9.0.0");
+    }
+
+    [Fact]
+    public async Task UninstallKeepsConfigurationUnlessPurged()
+    {
+        var answers = _sandbox.ServiceAnswers();
+        answers["POCKETRELAY_AGENT_TERMINAL"] = "true";
+        _ = await RunAsync(["setup"], answers);
+        var yes = new Dictionary<string, string> { ["POCKETRELAY_UNINSTALL"] = "true" };
+
+        (await RunAsync(["uninstall"], yes, InstalledLayout())).ShouldBe(0, _sandbox.Error.ToString());
+
+        Directory.Exists(Layout.LibraryDirectory).ShouldBeFalse();
+        File.Exists(Layout.UnitFile).ShouldBeFalse();
+        File.Exists(Path.Combine(Layout.BinDirectory, InstallLayout.CommandLink)).ShouldBeFalse();
+        (await File.ReadAllTextAsync(Layout.ClaudeSettings)).ShouldNotContain("pocket-relay-hook");
+        File.Exists(Layout.RelayEnv).ShouldBeTrue();
+        _sandbox.Runner.Calls.ShouldContain("systemctl --user disable --now pocket-relay.service");
+
+        yes["POCKETRELAY_PURGE"] = "true";
+        (await RunAsync(["uninstall", "--purge"], yes, InstalledLayout())).ShouldBe(0);
+        Directory.Exists(Layout.ConfigDirectory).ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task UninstallWithoutConfirmationRemovesNothing()
+    {
+        _ = await RunAsync(["setup"], _sandbox.ServiceAnswers());
+
+        (await RunAsync(["uninstall"], null, InstalledLayout())).ShouldBe(0);
+
+        Directory.Exists(Layout.LibraryDirectory).ShouldBeTrue();
+        _sandbox.Output.ToString().ShouldContain("Nada foi removido");
+    }
+
+    /// <summary>O executável rodando de dentro da versão instalada (depois do setup).</summary>
+    private InstallLayout InstalledLayout() => Layout with { PackageDirectory = Layout.VersionDirectory(ProductVersion.Current) };
+
+    private Task<int> RunAsync(string[] args, IReadOnlyDictionary<string, string>? answers, InstallLayout? layout = null) =>
+        SetupCommands.RunAsync(args, _sandbox.Context(answers, layout), CancellationToken.None);
+}
