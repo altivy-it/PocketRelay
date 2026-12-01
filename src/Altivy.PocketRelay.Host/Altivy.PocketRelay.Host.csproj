@@ -21,8 +21,8 @@
 
     <!--
       Pacote de release (Native AOT, publicado por tools/scripts/ci/Publish-NativeAot.ps1): o Relay,
-      o cliente pocket-relay-hook no mesmo diretorio, a unidade systemd de usuario e o exemplo de
-      configuracao. Sem documentacao XML nem simbolos .pdb no pacote.
+      o cliente pocket-relay-hook no mesmo diretorio, a unidade systemd de usuario, o exemplo de
+      configuracao e as definicoes de container (container/). Sem documentacao XML nem simbolos .pdb no pacote.
     -->
     <PropertyGroup Condition="'$(PublishAot)' == 'true'">
         <PublishDocumentationFiles>false</PublishDocumentationFiles>
@@ -33,6 +33,7 @@
     <ItemGroup Condition="'$(PublishAot)' == 'true'">
         <None Include="../../deploy/systemd/pocket-relay.service" Link="systemd/pocket-relay.service" CopyToPublishDirectory="PreserveNewest" CopyToOutputDirectory="Never" />
         <None Include="../../relay.env.example" Link="relay.env.example" CopyToPublishDirectory="PreserveNewest" CopyToOutputDirectory="Never" />
+        <None Include="../../deploy/container/*" Link="container/%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" CopyToOutputDirectory="Never" />
     </ItemGroup>
 
     <Target Name="PublishHookClient" AfterTargets="Publish" Condition="'$(PublishAot)' == 'true'">

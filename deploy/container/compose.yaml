@@ -1,20 +1,21 @@
-# Altivy Pocket Relay em container.
-#   cp .env.example .env   # ajuste os caminhos; nada secreto vai neste arquivo
-#   podman compose -f compose.yaml -f compose.podman.yaml up -d --build   # Podman rootless
-#   docker compose up -d --build                                          # Docker
+# Altivy Pocket Relay em container, a partir do pacote da release (docs/container.md).
+# Rode da raiz do pacote extraido, com as variaveis em ~/.config/relay/container.env:
+#   podman compose --env-file ~/.config/relay/container.env -f container/compose.yaml -f container/compose.podman.yaml up -d --build
+#   docker compose --env-file ~/.config/relay/container.env -f container/compose.yaml up -d --build
 #
-# Toda a configuracao do Relay (RELAY_*) vem do relay.env, o mesmo usado fora do container.
-# Pastas montadas no mesmo caminho do host: os caminhos de secrets no relay.env, as pastas
-# de projeto e as conversas do Claude Code continuam iguais dentro e fora do container, e o
-# /terminal devolve um comando que funciona no host.
+# O container tem somente o Relay. Toda a configuracao (RELAY_*) vem do relay.env, o mesmo usado
+# fora do container. Pastas montadas no mesmo caminho do host: os caminhos de secrets no
+# relay.env, as pastas de projeto e as conversas do Claude Code continuam iguais dentro e fora
+# do container, e o /terminal devolve um comando que funciona no host.
 services:
   relay:
     build:
-      context: .
-      dockerfile: Containerfile
+      # Raiz do pacote da release (pasta acima de container/).
+      context: ..
+      dockerfile: container/Containerfile
       args:
-        BASE_IMAGE: "${RELAY_BASE_IMAGE:-mcr.microsoft.com/dotnet/sdk:10.0}"
-    image: localhost/pocketrelay:latest
+        BASE_IMAGE: "${RELAY_BASE_IMAGE:-mcr.microsoft.com/dotnet/runtime-deps:10.0}"
+    image: "localhost/pocketrelay:${RELAY_IMAGE_TAG:-local}"
     container_name: pocketrelay
     restart: unless-stopped
     # O Agent Host so aceita loopback; a rede do host torna 127.0.0.1 acessivel. O Relay so faz

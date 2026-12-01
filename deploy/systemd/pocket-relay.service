@@ -1,5 +1,5 @@
-# Altivy Pocket Relay como servico de usuario (sem sudo). Instalacao: README, "Servico nativo".
-#   cp deploy/systemd/pocket-relay.service ~/.config/systemd/user/
+# Altivy Pocket Relay como servico de usuario (sem sudo). Instalacao: docs/instalacao.md.
+#   install -m 600 ~/.local/lib/pocketrelay/current/systemd/pocket-relay.service ~/.config/systemd/user/
 #   systemctl --user daemon-reload && systemctl --user enable --now pocket-relay.service
 # %h e o HOME do usuario; nenhum caminho precisa ser editado se as pastas padrao forem usadas.
 [Unit]

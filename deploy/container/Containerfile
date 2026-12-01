@@ -1,0 +1,24 @@
+# Altivy Pocket Relay em container, a partir do pacote da release (pocket-relay-<rid>.tar.gz).
+# Vai no pacote em container/; o contexto do build e a raiz do pacote extraido:
+#   podman build -f container/Containerfile -t localhost/pocketrelay:<versao> .
+# A imagem tem somente o Relay (executavel Native AOT, sem .NET). Projetos, ~/.claude e o CLI do
+# Claude Code ficam no host e entram por bind mount (container/compose.yaml).
+#
+# BASE_IMAGE define o que as ferramentas do agente (Bash do Claude Code) encontram no container:
+# o padrao traz so o basico (bash, coreutils, certificados). Para git, curl etc., use uma imagem
+# propria com essas ferramentas (glibc, x64 ou arm64 como o pacote).
+ARG BASE_IMAGE=mcr.microsoft.com/dotnet/runtime-deps:10.0
+FROM ${BASE_IMAGE}
+LABEL org.opencontainers.image.title="pocketrelay" \
+      org.opencontainers.image.description="Altivy Pocket Relay: sessao remota de agentes de IA pelo app de mensagens" \
+      org.opencontainers.image.source="https://github.com/altivy-it/PocketRelay" \
+      org.opencontainers.image.vendor="Altivy" \
+      org.opencontainers.image.licenses="MIT"
+# O CLI do Claude Code vem do host (versao fixada pela instalacao do host); nao se atualiza aqui.
+ENV DISABLE_AUTOUPDATER=1 \
+    HOME=/var/lib/pocketrelay/home
+WORKDIR /opt/pocketrelay
+COPY Altivy.PocketRelay.Host appsettings.json libe_sqlite3.so LICENSE THIRD-PARTY-NOTICES.md ./
+# Em execucao, o compose usa o UID dono dos secrets (chmod 600) e das pastas de projeto.
+USER 1000:1000
+ENTRYPOINT ["/opt/pocketrelay/Altivy.PocketRelay.Host"]
