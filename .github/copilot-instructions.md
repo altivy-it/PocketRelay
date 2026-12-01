@@ -12,7 +12,7 @@ Identificadores de código ficam em inglês.
   aprovação explícita do desenvolvedor.
 - O Relay roda como serviço do usuário (container Podman/Docker ou systemd de usuário) e é
   distribuído como pacote Native AOT (`pocket-relay-<rid>.tar.gz`). Build e execução continuam
-  funcionando em Podman e Docker (`Containerfile`, `compose.yaml`) e o Host continua compatível com
+  funcionando em Podman e Docker (`deploy/container/`) e o Host continua compatível com
   Native AOT (`IsAotCompatible`, sem warnings IL/AOT).
 - Leia o [README](../README.md) antes de alterar contratos, identidade, segurança ou deployment.
 
