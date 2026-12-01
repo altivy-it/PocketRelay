@@ -1,0 +1,56 @@
+<Project Sdk="Microsoft.NET.Sdk.Worker">
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <IsPackable>false</IsPackable>
+        <InvariantGlobalization>true</InvariantGlobalization>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.Extensions.Hosting" />
+        <PackageReference Include="Microsoft.Extensions.Http" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="../Altivy.PocketRelay.Channels.Teams/Altivy.PocketRelay.Channels.Teams.csproj" />
+        <ProjectReference Include="../Altivy.PocketRelay.Agents.AgentHost/Altivy.PocketRelay.Agents.AgentHost.csproj" />
+        <ProjectReference Include="../Altivy.PocketRelay.Agents.ClaudeCode/Altivy.PocketRelay.Agents.ClaudeCode.csproj" />
+        <ProjectReference Include="../Altivy.PocketRelay.Agents.Hooks/Altivy.PocketRelay.Agents.Hooks.csproj" />
+        <ProjectReference Include="../Altivy.PocketRelay.Agents.Acp/Altivy.PocketRelay.Agents.Acp.csproj" />
+        <ProjectReference Include="../Altivy.PocketRelay.Persistence.Sqlite/Altivy.PocketRelay.Persistence.Sqlite.csproj" />
+    </ItemGroup>
+
+    <!--
+      Pacote de release (Native AOT, publicado por tools/scripts/ci/Publish-NativeAot.ps1): o Relay,
+      o cliente pocket-relay-hook no mesmo diretorio, a unidade systemd de usuario e o exemplo de
+      configuracao. Sem documentacao XML nem simbolos .pdb no pacote.
+    -->
+    <PropertyGroup Condition="'$(PublishAot)' == 'true'">
+        <PublishDocumentationFiles>false</PublishDocumentationFiles>
+        <PublishReferencesDocumentationFiles>false</PublishReferencesDocumentationFiles>
+        <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
+    </PropertyGroup>
+
+    <ItemGroup Condition="'$(PublishAot)' == 'true'">
+        <None Include="../../deploy/systemd/pocket-relay.service" Link="systemd/pocket-relay.service" CopyToPublishDirectory="PreserveNewest" CopyToOutputDirectory="Never" />
+        <None Include="../../relay.env.example" Link="relay.env.example" CopyToPublishDirectory="PreserveNewest" CopyToOutputDirectory="Never" />
+    </ItemGroup>
+
+    <Target Name="PublishHookClient" AfterTargets="Publish" Condition="'$(PublishAot)' == 'true'">
+        <PropertyGroup>
+            <_HookProject>../Altivy.PocketRelay.Hook/Altivy.PocketRelay.Hook.csproj</_HookProject>
+            <_HookProperties>Configuration=$(Configuration);RuntimeIdentifier=$(RuntimeIdentifier);PublishAot=true;PublishDir=$([System.IO.Path]::GetFullPath('$(PublishDir)'));Version=$(Version);SysRoot=$(SysRoot);LinkerFlavor=$(LinkerFlavor);ContinuousIntegrationBuild=$(ContinuousIntegrationBuild);PublishDocumentationFiles=false;CopyOutputSymbolsToPublishDirectory=false</_HookProperties>
+        </PropertyGroup>
+        <!-- Restore em chamada propria: o Publish precisa ser avaliado depois do restore com o RID. -->
+        <MSBuild Projects="$(_HookProject)" Targets="Restore" Properties="$(_HookProperties);_PocketRelayRestore=$([System.Guid]::NewGuid())" />
+        <MSBuild Projects="$(_HookProject)" Targets="Publish" Properties="$(_HookProperties)" />
+        <!-- Pacote instalavel por outro usuario (ex.: /opt): arquivos legiveis, executaveis so onde ja eram. -->
+        <Exec Condition="!$([MSBuild]::IsOSPlatform('Windows'))" Command="chmod -R u+rwX,go+rX,go-w &quot;$(PublishDir)&quot;" />
+    </Target>
+
+    <!-- Os .pdb dos projetos referenciados nao servem ao executavel Native AOT. -->
+    <Target Name="ExcludeReferenceSymbolsFromPublish" AfterTargets="ComputeResolvedFilesToPublishList" Condition="'$(PublishAot)' == 'true'">
+        <ItemGroup>
+            <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Extension)' == '.pdb'" />
+        </ItemGroup>
+    </Target>
+</Project>

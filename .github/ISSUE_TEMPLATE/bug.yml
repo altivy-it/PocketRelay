@@ -1,0 +1,56 @@
+name: Relatar defeito
+description: Registre um comportamento incorreto reproduzível
+title: "[Bug]: "
+labels: ["type:bug", "status:triage"]
+body:
+  - type: markdown
+    attributes:
+      value: "Intake apenas: esta Issue não autoriza correção. Aguarde a revisão de escopo e autorização explícita do mantenedor; a correção exige PR vinculado e teste de regressão. Não inclua tokens, chaves, dados reais ou detalhes de vulnerabilidade. Use o canal privado da política de segurança."
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Comportamento observado
+      description: O que ocorreu e qual era o resultado esperado?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reprodução mínima
+      description: Passos com dados fictícios.
+    validations:
+      required: true
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Prioridade percebida
+      options: [P0 - bloqueador, P1 - alta, P2 - normal, P3 - baixa]
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Área afetada
+      multiple: true
+      options: [Teams, Claude Code, Copilot, Agent Host, Hooks do terminal, Persistência, Identidade, Segurança, Empacotamento, CI/CD, Documentação, Testes]
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Plataforma e versões
+      placeholder: "Altivy Pocket Relay, ambiente e sistema operacional"
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidências sanitizadas
+      description: Logs mínimos sem secrets, correlation ID e screenshots quando úteis.
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: Segurança dos dados
+      options:
+        - label: Removi credenciais, chaves, dados pessoais e conteúdo sensível.
+          required: true

@@ -1,0 +1,81 @@
+# Semente do Altivy.Groundwork (componente release): pertence ao projeto.
+# Contrato (ver .github/CI-CD.md): chamado por gw-release.yml com a tag e a versão; publica
+# artefatos imutáveis no Environment "release" e envia artifacts release-entries-* com
+# { kind, name, reference, digest } para o manifesto da release. Em republish, só envia o que falta.
+name: Publish
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: Tag da release (vX.Y.Z)
+        type: string
+        required: true
+      version:
+        description: Versão da release (X.Y.Z)
+        type: string
+        required: true
+      republish:
+        description: Reenvio de artefatos ausentes de uma release existente
+        type: boolean
+        default: false
+      preflight:
+        description: Preparar e testar artefatos sem os publicar; exige suporte implementado no publish.yml do projeto
+        type: boolean
+        default: false
+      publish_only:
+        description: Publicar somente os artefatos previamente preparados no mesmo run
+        type: boolean
+        default: false
+
+permissions: {}
+
+jobs:
+  reject-unsupported-preflight:
+    name: Reject unsupported preflight
+    if: ${{ inputs.preflight || inputs.publish_only }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Require project-specific preflight implementation
+        shell: bash
+        run: |
+          echo "::error::Este publish.yml não implementa preflight sem publicação; configure o fluxo específico do projeto antes de ativar distributionAfterValidation."
+          exit 1
+
+  native-aot:
+    name: Build Native AOT release assets
+    if: ${{ !inputs.preflight && !inputs.publish_only }}
+    uses: ./.github/workflows/gw-native-aot.yml
+    permissions:
+      contents: read
+    with:
+      project-path: "src/Altivy.PocketRelay.Host/Altivy.PocketRelay.Host.csproj"
+      package-name: "pocket-relay"
+      sdk-image: "mcr.microsoft.com/dotnet/sdk:10.0.403-noble@sha256:9c7b6b263d9d4c2e4718e16dae6d75cd8f4b5ccf206f1e7d48a98eb429981b03"
+      version: ${{ inputs.version }}
+      tag: ${{ inputs.tag }}
+      republish: ${{ inputs.republish }}
+      require-attestation: true
+      rids: '["linux-x64", "linux-arm64"]'
+      publisher: "Altivy"
+      namespace-base-uri: "https://github.com/altivy-it/PocketRelay"
+      legal-files: '["LICENSE", "THIRD-PARTY-NOTICES.md"]'
+      smoke-script: "tools/scripts/Test-NativeAot.ps1"
+
+  assets:
+    name: Assets
+    needs: native-aot
+    uses: ./.github/workflows/gw-github-assets.yml
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+      actions: read
+      checks: read
+      pull-requests: read
+    with:
+      tag: ${{ inputs.tag }}
+      artifact-name: release-assets
+      republish: ${{ inputs.republish }}

@@ -1,0 +1,13 @@
+bin/
+obj/
+TestResults/
+*.user
+.vs/
+.vscode/*
+!.vscode/settings.json
+secrets/
+*.key
+*.token
+*.bearer
+*.url
+.env

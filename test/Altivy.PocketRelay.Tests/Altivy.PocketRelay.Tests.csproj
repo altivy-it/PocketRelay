@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <IsPackable>false</IsPackable>
+        <IsTestProject>true</IsTestProject>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <!-- Kestrel e usado apenas como servidor WebSocket de teste. -->
+        <FrameworkReference Include="Microsoft.AspNetCore.App" />
+        <PackageReference Include="Microsoft.NET.Test.Sdk" />
+        <PackageReference Include="xunit" />
+        <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
+        <PackageReference Include="coverlet.collector" PrivateAssets="all" />
+        <PackageReference Include="Moq" />
+        <PackageReference Include="Shouldly" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <!-- Mensagens reais do Claude Code 2.1.332 (stream-json), sanitizadas. -->
+        <None Include="ClaudeCode/Fixtures/*.jsonl" CopyToOutputDirectory="PreserveNewest" />
+        <None Include="Acp/Fixtures/*.jsonl" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="../../src/Altivy.PocketRelay.Host/Altivy.PocketRelay.Host.csproj" />
+        <ProjectReference Include="../../src/Altivy.PocketRelay.Hook/Altivy.PocketRelay.Hook.csproj" />
+    </ItemGroup>
+</Project>

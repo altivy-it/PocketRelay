@@ -1,0 +1,5 @@
+# Podman rootless: mantem o UID do usuario do host dentro do container, para que os secrets
+# chmod 600, as pastas de projeto e ~/.claude continuem legiveis e gravaveis.
+services:
+  relay:
+    userns_mode: keep-id

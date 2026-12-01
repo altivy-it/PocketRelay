@@ -1,0 +1,38 @@
+{
+  "$comment": "Semente do Altivy.Groundwork: pertence ao projeto e é lida pelos workflows gw-*. Revise mudanças em PR.",
+  "schemaVersion": 1,
+  "releaseDependencies": [],
+  "distributionApproval": { "mode": "environment" },
+  "distributionAfterValidation": false,
+  "defaultBranch": "main",
+  "commitScopes": ["domain", "application", "teams", "agenthost", "claude", "acp", "hooks", "sqlite", "host", "identity", "docs", "tooling", "deps", "actions", "repo"],
+  "dotnet": {
+    "sdkImage": "lzocateli/dotnet-sdk:10.0.403-noble-v1",
+    "solution": "Altivy.PocketRelay.sln"
+  },
+  "versionFiles": ["Directory.Build.props"],
+  "publishSnapshots": true,
+  "preview": {
+    "enabled": true,
+    "suffix": "rc",
+    "requiredForRelease": true,
+    "acceptance": "approval"
+  },
+  "deploy": {
+    "environments": ["quality", "production"],
+    "previewEnvironment": "quality",
+    "autoDeployEnvironment": ""
+  },
+  "nativeAot": {
+    "sdkImage": "mcr.microsoft.com/dotnet/sdk:10.0.403-noble@sha256:9c7b6b263d9d4c2e4718e16dae6d75cd8f4b5ccf206f1e7d48a98eb429981b03",
+    "projectPath": "src/Altivy.PocketRelay.Host/Altivy.PocketRelay.Host.csproj",
+    "rids": ["linux-x64", "linux-arm64"],
+    "packageName": "pocket-relay",
+    "publisher": "Altivy",
+    "namespaceBaseUri": "https://github.com/altivy-it/PocketRelay",
+    "legalFiles": ["LICENSE", "THIRD-PARTY-NOTICES.md"],
+    "smokeScript": "tools/scripts/Test-NativeAot.ps1"
+  },
+  "attestations": true,
+  "rollbackMinimumVersion": "0.0.0"
+}

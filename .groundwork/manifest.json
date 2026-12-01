@@ -1,0 +1,276 @@
+{
+  "schemaVersion": 1,
+  "toolVersion": "0.13.0",
+  "catalogVersion": "0.13.0",
+  "parameters": {
+    "auto_deploy_environment": "",
+    "commit_scopes": "domain,application,teams,agenthost,claude,acp,hooks,sqlite,host,identity,docs,tooling,deps,actions,repo",
+    "default_branch": "main",
+    "dependabot_ecosystems": "github-actions,nuget",
+    "deploy_environments": "",
+    "deploy_reviewers": "lzocateli",
+    "distribution_approval_mode": "environment",
+    "dotnet_sdk_image": "lzocateli/dotnet-sdk:10.0.403-noble-v1",
+    "dotnet_solution": "Altivy.PocketRelay.sln",
+    "github_owner": "altivy-it",
+    "github_repo": "PocketRelay",
+    "initial_version": "0.1.0",
+    "issue_areas": "Teams,Claude Code,Copilot,Agent Host,Hooks do terminal,Persist\u00EAncia,Identidade,Seguran\u00E7a,Empacotamento,CI/CD,Documenta\u00E7\u00E3o,Testes",
+    "legacy_rulesets": "",
+    "license": "MIT",
+    "native_aot_legal_files": "LICENSE,THIRD-PARTY-NOTICES.md",
+    "native_aot_namespace_base_uri": "https://github.com/altivy-it/PocketRelay",
+    "native_aot_package_name": "pocket-relay",
+    "native_aot_project": "src/Altivy.PocketRelay.Host/Altivy.PocketRelay.Host.csproj",
+    "native_aot_publisher": "Altivy",
+    "native_aot_rids": "linux-x64,linux-arm64",
+    "native_aot_sdk_image": "mcr.microsoft.com/dotnet/sdk:10.0.403-noble@sha256:9c7b6b263d9d4c2e4718e16dae6d75cd8f4b5ccf206f1e7d48a98eb429981b03",
+    "native_aot_smoke_script": "tools/scripts/Test-NativeAot.ps1",
+    "nuget_auth": "trusted",
+    "nuget_feed": "github",
+    "nuget_rc_feed": "",
+    "nuget_user": "",
+    "preview_acceptance": "approval",
+    "project_description": "Sess\u00F5es remotas de agentes de IA (Claude Code, Copilot) pelo Teams, na sua infraestrutura",
+    "project_name": "Altivy Pocket Relay",
+    "project_slug": "pocket-relay",
+    "publish_snapshots": "true",
+    "release_app_id": "5441343",
+    "release_reviewers": "lzocateli",
+    "release_type": "simple",
+    "require_signed_commits": "false",
+    "required_approvals": "1",
+    "secrets_dir_name": "Altivy.Pocket.Relay",
+    "strict_environment_reviewers": "false",
+    "unrestricted_environments": "",
+    "version_files": "Directory.Build.props"
+  },
+  "components": [
+    "core",
+    "secret-scanning",
+    "ci",
+    "release",
+    "release-preview",
+    "publish-github-assets",
+    "native-aot",
+    "repository-policy"
+  ],
+  "files": {
+    ".gitattributes": {
+      "component": "core",
+      "sha256": "a51139a7880acb3d3cbca495171c89e14c9f5b613154c31d2060a6d36e23c46b"
+    },
+    ".githooks/pre-commit": {
+      "component": "secret-scanning",
+      "sha256": "d408939728e26495f5ba552beb495998b44a5c4383290bd494f9a4c115c998f0"
+    },
+    ".github/ADR_TEMPLATE.md": {
+      "component": "core",
+      "sha256": "fd2950265886441f484fb56783a0a3ba21097fef633a5da7119c956b1768267b"
+    },
+    ".github/CI-CD.md": {
+      "component": "ci",
+      "sha256": "80c51a80a99ae1ce5c166951014d4a5e3c6e9866b2113196163df088ddc78f34"
+    },
+    ".github/CODEOWNERS": {
+      "component": "core",
+      "sha256": "49bff49f5425102e865a0b8d548167fe3fbba0a3f118303631a8fbeff5cd32e8"
+    },
+    ".github/COMMIT_CONVENTIONS.md": {
+      "component": "core",
+      "sha256": "5664f48e0ad8477411165753090a24b6b1127e29e55b660c461811f565ff8560"
+    },
+    ".github/CONTRIBUTING.md": {
+      "component": "core",
+      "sha256": "faea90a3083cb2aab1431b26873e1574a0a38b415b13d843e17840f65643a1b5"
+    },
+    ".github/ISSUE_TEMPLATE/architecture-spike.yml": {
+      "component": "core",
+      "sha256": "c620c9aeb153b9426de22f2aa786b058a8b1cf5535c18ea1540bad11354c9b37"
+    },
+    ".github/ISSUE_TEMPLATE/bug.yml": {
+      "component": "core",
+      "sha256": "4d66552bc034e46ed10c75310c5abfaffadc0fcd758c065a9c9388e0d5e25819"
+    },
+    ".github/ISSUE_TEMPLATE/config.yml": {
+      "component": "core",
+      "sha256": "6aeb6d94963c617089b53ec6d88a324d2678e113eb5ba1dd64ddaa6c9f4c651d"
+    },
+    ".github/ISSUE_TEMPLATE/feature.yml": {
+      "component": "core",
+      "sha256": "0f08fa80b322c3972b0b9ee05033c98a050e997ff0e2bd20f2f3bad9432a3f26"
+    },
+    ".github/ISSUE_TEMPLATE/technical-task.yml": {
+      "component": "core",
+      "sha256": "bff11b4ad3ecdb41aebd7a2d57cee86e2a0ef241a3ac365871932cf35dc2cc48"
+    },
+    ".github/PULL_REQUEST_TEMPLATE.md": {
+      "component": "core",
+      "sha256": "f547d62d07db893ba124fd886614a992c1176efb67d3d117aa6f7a581385168f"
+    },
+    ".github/REPOSITORY-POLICY.md": {
+      "component": "repository-policy",
+      "sha256": "4c82e6a73a5c76eca77c0a80dc22d0eeeb213fb82eee2352c5cbfc67c3d49555"
+    },
+    ".github/SECRET-SCANNING.md": {
+      "component": "secret-scanning",
+      "sha256": "8a40b4795a3efe8134262a18ba40e7663dec158f9dc4c53f52daee93c00c8559"
+    },
+    ".github/SECURITY.md": {
+      "component": "core",
+      "sha256": "03ffc0ff15d8b272391ece4f760d4bc3cc0727c041d37959f5592fa73720456a"
+    },
+    ".github/copilot-instructions.md": {
+      "component": "core",
+      "sha256": "6f407c1615baa453c57623f18dc33e9224038df48b7943a2f99216ed07c09dbb"
+    },
+    ".github/instructions/conventional-commits.instructions.md": {
+      "component": "core",
+      "sha256": "a1196fe04aaa6736dc2d4231acc07d7ebb2319ef84f310c632d83f3f516a2e4d"
+    },
+    ".github/instructions/documentation.instructions.md": {
+      "component": "core",
+      "sha256": "40821c312da34b89ec88b63873136db795bbe9467d63228a8d59ce583edd7919"
+    },
+    ".github/instructions/release-integrity.instructions.md": {
+      "component": "release",
+      "sha256": "a56d23176308d3d49eb43b393fba5664bb892f818e37b327f105380feed7998e"
+    },
+    ".github/labels.json": {
+      "component": "core",
+      "sha256": "85c0f3bb5a6d53088ed2604d8e75254b6397d0530ca7e4ec90145c8937fbd182"
+    },
+    ".github/repository-policy.json": {
+      "component": "repository-policy",
+      "sha256": "3df49d7738be47c339649ea9af28502a36c982743579bd807eba313f1488edca"
+    },
+    ".github/workflows/gw-dotnet.yml": {
+      "component": "ci",
+      "sha256": "cf46f315a266d16ca2aa4d55ae14c3be1cc51cd48e664b99feb0323c928c53d6"
+    },
+    ".github/workflows/gw-github-assets.yml": {
+      "component": "publish-github-assets",
+      "sha256": "0512dda738aa0b72bc4b488b01d60f5ee7da185f9e093b5c41355dcb5777c6c6"
+    },
+    ".github/workflows/gw-gitleaks.yml": {
+      "component": "ci",
+      "sha256": "d0645fd4fe0b3733a976276f55e9e4418fd54c0d240b2091b828baefa6edb2bb"
+    },
+    ".github/workflows/gw-native-aot.yml": {
+      "component": "native-aot",
+      "sha256": "d72d0cb367e8689787572fb001d11d03f09b33f37b4fd4fc9529962da01c1bf5"
+    },
+    ".github/workflows/gw-node.yml": {
+      "component": "ci",
+      "sha256": "d1dd2d5eb4b5997fd92d77056ba6355b413717a05c2d693c5d1e1c8f89297546"
+    },
+    ".github/workflows/gw-pr-hygiene.yml": {
+      "component": "ci",
+      "sha256": "686d72ad3b2d5ef3656b8a829393480303af93a7bc58237d2e54627c42687e68"
+    },
+    ".github/workflows/gw-preview.yml": {
+      "component": "release-preview",
+      "sha256": "6392d191325b92c64988950f743c45b219ab2ab88baf4ec86f798d6a6bf60137"
+    },
+    ".github/workflows/gw-release.yml": {
+      "component": "release",
+      "sha256": "7ad94744452d05f86f6bcdbdaacb01b4fe27506d9321bc8089a038b6c9b24a01"
+    },
+    ".gitleaks.toml": {
+      "component": "secret-scanning",
+      "sha256": "de9544e772d44eec8cdbd1163e428c07d160821967075916034ff339d18e0285"
+    },
+    "docs/en/release-integrity.md": {
+      "component": "release",
+      "sha256": "07f64083c92a116ae70724106cd70c44d3bbe60f41e94604109a4fc3bec4eef2"
+    },
+    "docs/es/release-integrity.md": {
+      "component": "release",
+      "sha256": "1c7546d8415fd36487be19d4ef864050e5fd2d741f08f4280243e40552f5cec6"
+    },
+    "docs/estrategia-de-release.md": {
+      "component": "release-preview",
+      "sha256": "e242bbcc54975d6737146981f787b5a616d36c3b88722053bfb351fe58f5de21"
+    },
+    "docs/release-integrity.md": {
+      "component": "release",
+      "sha256": "992ae3b91c77d6e284be39d5f0e0eb9eb1a52ecb35557040f57eaaaac2273e8e"
+    },
+    "docs/runbooks/release-preview.md": {
+      "component": "release-preview",
+      "sha256": "95fa8cbbe9f548dd2ef8afbdfb8f4d0fa8ce1b2085d93f38dffc63a7ad8f79b7"
+    },
+    "docs/runbooks/release.md": {
+      "component": "release",
+      "sha256": "9be37759c0835c3102205a718e4a6737e21fb4b57f3814ad82253315277752d9"
+    },
+    "tools/build/linux-cross.Dockerfile": {
+      "component": "native-aot",
+      "sha256": "5d0a38051abf29967dac93104101ead143235593c3c9905d4b79d2806446ee0a"
+    },
+    "tools/scripts/ci/Add-PreviewAcceptance.ps1": {
+      "component": "release-preview",
+      "sha256": "e36797c1bd57e22953df4129334b5e39739dd80cda79f9dc567902a852fdaf95"
+    },
+    "tools/scripts/ci/Assert-ArtifactVersion.ps1": {
+      "component": "release",
+      "sha256": "0fca851b62cfaab991da7367bb94dd5aef3d2d8775f85d37a1442ff0bf40374f"
+    },
+    "tools/scripts/ci/Assert-PreviewGate.ps1": {
+      "component": "release-preview",
+      "sha256": "ab70d8fa51fc76c2b0d786028a3fe3d394abbbfac350b52452af931c353386f9"
+    },
+    "tools/scripts/ci/Assert-ReleaseSource.ps1": {
+      "component": "release",
+      "sha256": "25511e7f5e189284e08bba912f2b75cfbb067331d2d97c72a83dee785da4a030"
+    },
+    "tools/scripts/ci/Assert-ReleaseTag.ps1": {
+      "component": "release",
+      "sha256": "eec7d21f227207c0cd88e39148e96961d7d39dd7032858075e4bdb399cd3ccba"
+    },
+    "tools/scripts/ci/Get-BuildVersion.ps1": {
+      "component": "release",
+      "sha256": "4e258f724f5a909ee8db45a6c0763856316c3b5f5f3b12c15f8b40350bd2ba4f"
+    },
+    "tools/scripts/ci/Get-PreviewVersion.ps1": {
+      "component": "release-preview",
+      "sha256": "b54e64b34b1f9dc8a94893f59e89b722c8168e53377e74e8773b62de212b5d14"
+    },
+    "tools/scripts/ci/GroundworkRelease.psm1": {
+      "component": "release",
+      "sha256": "44a94259dd338c0d7eeb6a56bde4bbf2d2aef1bb7b452f30b873a57e1f2f5861"
+    },
+    "tools/scripts/ci/New-ReleaseManifest.ps1": {
+      "component": "release",
+      "sha256": "7a175f4edba84cbe33820372bbe249a64e8ca3da0e5e28c3a081eba2a3b4d06e"
+    },
+    "tools/scripts/ci/Publish-NativeAot.ps1": {
+      "component": "native-aot",
+      "sha256": "348fa7c154ae3ac8a411cb995d513dde2113f2daa4fbb9e9d970d3e9ec5fd61a"
+    },
+    "tools/scripts/ci/Publish-ReleaseAssets.ps1": {
+      "component": "publish-github-assets",
+      "sha256": "f053d16d8f0a919cfc7463b52bb444db99a9ba488c0bd7e603dec134471473fa"
+    },
+    "tools/scripts/ci/Test-ManagedFiles.ps1": {
+      "component": "ci",
+      "sha256": "129fedd575c63560ddd734aad804fe24b506a924149f2ae939c71f6dfde8418e"
+    },
+    "tools/scripts/ci/Test-PublishedRelease.ps1": {
+      "component": "release",
+      "sha256": "0b62c567f8d280afb5ecfd11252bad5319d286a8fd4c9810b4d38fefa7bbc57e"
+    },
+    "tools/scripts/ci/Test-PullRequestTitle.ps1": {
+      "component": "ci",
+      "sha256": "bc0273227b343cfa1089a945d4f4ed38963d76e5a99f637b923d9d339bc8f7fa"
+    },
+    "tools/scripts/install-gitleaks-hook.ps1": {
+      "component": "secret-scanning",
+      "sha256": "b7e6b19d0fd47cfa272a331e849b86ac3dea77f64b6088efe6321a2a588774a3"
+    },
+    "tools/scripts/test-gitleaks.ps1": {
+      "component": "secret-scanning",
+      "sha256": "0f9c49397ccbfa677d4be2d0ed40f73fbd248997150ebefc651a779d9e96c52b"
+    }
+  }
+}

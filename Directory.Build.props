@@ -1,0 +1,36 @@
+<Project>
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <!-- Versao do produto, atualizada pelo release-please (release-please-config.json). -->
+        <VersionPrefix>0.1.0</VersionPrefix>
+        <LangVersion>latest</LangVersion>
+        <Nullable>enable</Nullable>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <AnalysisLevel>latest-recommended</AnalysisLevel>
+        <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+        <GenerateDocumentationFile>true</GenerateDocumentationFile>
+        <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+        <!-- CS1591: tipos internos nao exigem XML docs. -->
+        <NoWarn>$(NoWarn);CS1591</NoWarn>
+    </PropertyGroup>
+    <!-- Produto publicado em Native AOT: analisadores de trimming e AOT em todo projeto de src. -->
+    <PropertyGroup Condition="!$(MSBuildProjectName.EndsWith('.Tests'))">
+        <IsAotCompatible>true</IsAotCompatible>
+        <!-- Vinculacao de configuracao gerada em compilacao (sem reflexao), exigida pelo AOT. -->
+        <EnableConfigurationBindingGenerator>true</EnableConfigurationBindingGenerator>
+    </PropertyGroup>
+    <ItemGroup>
+        <!-- Tipos internos compartilhados entre os projetos do produto e os testes. -->
+        <InternalsVisibleTo Include="Altivy.PocketRelay.Domain"/>
+        <InternalsVisibleTo Include="Altivy.PocketRelay.Application"/>
+        <InternalsVisibleTo Include="Altivy.PocketRelay.Channels.Teams"/>
+        <InternalsVisibleTo Include="Altivy.PocketRelay.Agents.AgentHost"/>
+        <InternalsVisibleTo Include="Altivy.PocketRelay.Agents.ClaudeCode"/>
+        <InternalsVisibleTo Include="Altivy.PocketRelay.Agents.Hooks"/>
+        <InternalsVisibleTo Include="Altivy.PocketRelay.Agents.Acp"/>
+        <InternalsVisibleTo Include="Altivy.PocketRelay.Host"/>
+        <InternalsVisibleTo Include="Altivy.PocketRelay.Persistence.Sqlite"/>
+        <InternalsVisibleTo Include="Altivy.PocketRelay.Tests"/>
+        <InternalsVisibleTo Include="DynamicProxyGenAssembly2"/>
+    </ItemGroup>
+</Project>

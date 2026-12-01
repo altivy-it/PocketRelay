@@ -1,0 +1,30 @@
+# Altivy Pocket Relay como servico de usuario (sem sudo). Instalacao: README, "Servico nativo".
+#   cp deploy/systemd/pocket-relay.service ~/.config/systemd/user/
+#   systemctl --user daemon-reload && systemctl --user enable --now pocket-relay.service
+# %h e o HOME do usuario; nenhum caminho precisa ser editado se as pastas padrao forem usadas.
+[Unit]
+Description=Altivy Pocket Relay (sessoes remotas de agentes pelo Teams)
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h
+# ~/.local/bin para achar o claude; a aplicacao e self-contained e nao depende de .NET instalado.
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+Environment=DOTNET_CLI_TELEMETRY_OPTOUT=1
+# Proxy opcional (HTTPS_PROXY, HTTP_PROXY, NO_PROXY), no mesmo formato CHAVE=valor.
+EnvironmentFile=-%h/.config/relay/proxy.env
+EnvironmentFile=%h/.config/relay/relay.env
+UMask=0077
+ExecStart=%h/.local/lib/pocketrelay/current/Altivy.PocketRelay.Host
+# SIGTERM so para o Relay, que encerra os processos do Claude Code e grava as conversas.
+KillMode=mixed
+TimeoutStopSec=30
+Restart=on-failure
+RestartSec=10
+# Log em arquivo privado: o journal do usuario nem sempre e legivel sem o grupo systemd-journal.
+StandardOutput=append:%h/.local/state/pocketrelay/relay.log
+StandardError=append:%h/.local/state/pocketrelay/relay.log
+
+[Install]
+WantedBy=default.target

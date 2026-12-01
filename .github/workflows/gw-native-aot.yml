@@ -1,0 +1,278 @@
+# Gerenciado pelo Altivy.Groundwork (componente native-aot). Não edite: mudanças vão para o catálogo.
+# Constrói e empacota cada RID em runner nativo; o pacote final é agregado antes da autorização de release.
+name: Native AOT
+
+on:
+  workflow_call:
+    inputs:
+      project-path:
+        description: Caminho do projeto .csproj
+        type: string
+        required: true
+      package-name:
+        description: Nome estável do produto para arquivos e SBOM
+        type: string
+        required: true
+      sdk-image:
+        description: Imagem SDK .NET fixada por digest
+        type: string
+        required: true
+      version:
+        description: Versão SemVer a incluir nos metadados do build
+        type: string
+        required: true
+      tag:
+        description: Tag da release; vazia para CI sem publicação
+        type: string
+        default: ''
+      republish:
+        description: Recupera somente assets ausentes de uma stable já pública
+        type: boolean
+        default: false
+      require-attestation:
+        description: Exige atestação habilitada para publicação de release
+        type: boolean
+        default: false
+      rids:
+        description: Array JSON de RIDs Native AOT
+        type: string
+        required: true
+      publisher:
+        description: Organização ou pessoa responsável pelo SBOM
+        type: string
+        required: true
+      namespace-base-uri:
+        description: URI base do namespace SPDX
+        type: string
+        required: true
+      legal-files:
+        description: Array JSON de arquivos legais relativos ao repositório
+        type: string
+        default: '["LICENSE","THIRD-PARTY-NOTICES.md"]'
+      smoke-script:
+        description: Script do projeto invocado com -Rid e -ReleaseDirectory
+        type: string
+        required: true
+
+permissions: {}
+
+jobs:
+  prepare:
+    name: Resolve RIDs and existing assets
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      build-rids: ${{ steps.resolve.outputs.build_rids }}
+      has-existing: ${{ steps.resolve.outputs.has_existing }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || '' }}
+          persist-credentials: false
+
+      - name: Resolve missing package RIDs
+        id: resolve
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUIRE_ATTESTATION: ${{ inputs.require-attestation }}
+          PACKAGE_NAME: ${{ inputs.package-name }}
+          SDK_IMAGE: ${{ inputs.sdk-image }}
+          TAG: ${{ inputs.tag }}
+          REPUBLISH: ${{ inputs.republish }}
+          RIDS: ${{ inputs.rids }}
+        run: |
+          set -euo pipefail
+          attestations=$(jq -r '.attestations // true' .github/ci-cd.json)
+          if [[ "$REQUIRE_ATTESTATION" == "true" && "$attestations" != "true" ]]; then
+            echo "::error::Native AOT release exige .github/ci-cd.json attestations=true."
+            exit 1
+          fi
+          mapfile -t all_rids < <(jq -er '.[] | select(test("^(linux|win|osx)-(x64|arm64)$"))' <<<"$RIDS")
+          [[ ${#all_rids[@]} -gt 0 ]] || { echo "::error::Informe ao menos um RID válido."; exit 1; }
+          [[ $(jq -r 'length' <<<"$RIDS") -eq ${#all_rids[@]} ]] || { echo "::error::RIDs inválidos ou duplicados."; exit 1; }
+          build_rids=()
+          has_existing=false
+          if [[ "$REPUBLISH" == "true" ]]; then
+            [[ "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || { echo "::error::Republish Native AOT exige tag stable vX.Y.Z."; exit 1; }
+            release=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease,assets)
+            [[ $(jq -r '.isDraft' <<<"$release") == false && $(jq -r '.isPrerelease' <<<"$release") == false ]] || { echo "::error::Republish exige uma stable já pública."; exit 1; }
+            mapfile -t asset_names < <(jq -r '.assets[].name' <<<"$release")
+            for rid in "${all_rids[@]}"; do
+              extension=tar.gz
+              [[ "$rid" == win-* ]] && extension=zip
+              archive="$PACKAGE_NAME-$rid.$extension"
+              sbom="$PACKAGE_NAME-$rid.spdx.json"
+              if [[ " ${asset_names[*]} " == *" $archive "* && " ${asset_names[*]} " == *" $sbom "* ]]; then
+                continue
+              fi
+              build_rids+=("$rid")
+            done
+            mkdir -p artifacts/native-aot-existing
+            if jq -e --arg prefix "$PACKAGE_NAME-" '[.assets[].name | select(startswith($prefix) or startswith("SHA256SUMS"))] | length > 0' <<<"$release" > /dev/null; then
+              gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir artifacts/native-aot-existing \
+                --pattern "$PACKAGE_NAME-*" --pattern 'SHA256SUMS*'
+            fi
+            if [[ -n $(find artifacts/native-aot-existing -maxdepth 1 -type f -print -quit) ]]; then
+              has_existing=true
+            fi
+          else
+            build_rids=("${all_rids[@]}")
+          fi
+          printf 'build_rids=%s\n' "$(printf '%s\n' "${build_rids[@]}" | jq -R . | jq -cs .)" >> "$GITHUB_OUTPUT"
+          echo "has_existing=$has_existing" >> "$GITHUB_OUTPUT"
+
+      - name: Upload existing immutable assets for republish
+        if: ${{ inputs.republish && steps.resolve.outputs.has_existing == 'true' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: native-aot-existing-${{ github.run_attempt }}
+          path: artifacts/native-aot-existing/*
+          if-no-files-found: error
+          retention-days: 7
+
+  build:
+    name: Package ${{ matrix.rid }}
+    needs: prepare
+    if: ${{ needs.prepare.outputs.build-rids != '[]' }}
+    # Linux (x64 e arm64) compila em runner x64: as imagens cross de Publish-NativeAot.ps1 são amd64 e
+    # geram o binário arm64 por SysRoot. O smoke do pacote arm64 confere o conteúdo sem executá-lo.
+    runs-on: ${{ matrix.rid == 'win-x64' && 'windows-2025' || matrix.rid == 'win-arm64' && 'windows-11-arm' || matrix.rid == 'osx-arm64' && 'macos-15' || matrix.rid == 'osx-x64' && 'macos-15-intel' || 'ubuntu-24.04' }}
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        rid: ${{ fromJSON(needs.prepare.outputs.build-rids) }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || '' }}
+          persist-credentials: false
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          global-json-file: global.json
+
+      - name: Build, package, and generate SBOM
+        shell: pwsh
+        env:
+          PROJECT_PATH: ${{ inputs.project-path }}
+          PACKAGE_NAME: ${{ inputs.package-name }}
+          SDK_IMAGE: ${{ inputs.sdk-image }}
+          VERSION: ${{ inputs.version }}
+          RID: ${{ matrix.rid }}
+          PUBLISHER: ${{ inputs.publisher }}
+          NAMESPACE_BASE_URI: ${{ inputs.namespace-base-uri }}
+          LEGAL_FILES: ${{ inputs.legal-files }}
+          SMOKE_SCRIPT: ${{ inputs.smoke-script }}
+        run: |
+          $legalFiles = @($env:LEGAL_FILES | ConvertFrom-Json)
+          ./tools/scripts/ci/Publish-NativeAot.ps1 `
+            -ProjectPath $env:PROJECT_PATH `
+            -Rid $env:RID `
+            -Version $env:VERSION `
+            -PackageName $env:PACKAGE_NAME `
+            -SdkImage $env:SDK_IMAGE `
+            -Engine docker `
+            -Publisher $env:PUBLISHER `
+            -NamespaceBaseUri $env:NAMESPACE_BASE_URI `
+            -LegalFiles $legalFiles `
+            -SmokeScript $env:SMOKE_SCRIPT `
+            -OutputDirectory "artifacts/native-aot/$env:RID"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $checksum = "artifacts/native-aot/$env:RID/SHA256SUMS"
+          if (Test-Path -LiteralPath $checksum) { Rename-Item -LiteralPath $checksum -NewName "SHA256SUMS-$env:RID" }
+
+      - name: Upload RID artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: native-aot-rid-${{ matrix.rid }}-${{ github.run_attempt }}
+          path: artifacts/native-aot/${{ matrix.rid }}/*
+          if-no-files-found: error
+          retention-days: 7
+
+  assemble:
+    name: Assemble release assets
+    needs: [prepare, build]
+    if: ${{ !cancelled() && needs.prepare.result == 'success' && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download RID artifacts
+        if: ${{ needs.build.result == 'success' }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: native-aot-rid-*-${{ github.run_attempt }}
+          merge-multiple: true
+          path: artifacts/native-aot-new
+
+      - name: Download existing assets for republish
+        if: ${{ inputs.republish && needs.prepare.outputs.has-existing == 'true' }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: native-aot-existing-${{ github.run_attempt }}
+          path: artifacts/native-aot-existing
+
+      - name: Assemble without replacing published files
+        shell: pwsh
+        env:
+          HAS_EXISTING: ${{ needs.prepare.outputs.has-existing }}
+          PACKAGE_NAME: ${{ inputs.package-name }}
+          RIDS: ${{ inputs.rids }}
+        run: |
+          $destination = Join-Path $PWD 'artifacts/release-assets'
+          $null = New-Item -ItemType Directory -Force -Path $destination
+          $sources = @()
+          if ($env:HAS_EXISTING -eq 'true') { $sources += Join-Path $PWD 'artifacts/native-aot-existing' }
+          if (Test-Path -LiteralPath 'artifacts/native-aot-new') { $sources += Join-Path $PWD 'artifacts/native-aot-new' }
+          foreach ($source in $sources) {
+            foreach ($file in Get-ChildItem -LiteralPath $source -File) {
+              $target = Join-Path $destination $file.Name
+              if (-not (Test-Path -LiteralPath $target)) { Copy-Item -LiteralPath $file.FullName -Destination $target }
+            }
+          }
+
+          foreach ($rid in (ConvertFrom-Json $env:RIDS)) {
+            $extension = if ($rid.StartsWith('win-', [StringComparison]::Ordinal)) { 'zip' } else { 'tar.gz' }
+            $archive = Join-Path $destination "$($env:PACKAGE_NAME)-$rid.$extension"
+            $sbom = Join-Path $destination "$($env:PACKAGE_NAME)-$rid.spdx.json"
+            if (-not (Test-Path -LiteralPath $archive -PathType Leaf) -or -not (Test-Path -LiteralPath $sbom -PathType Leaf)) {
+              throw "Archive ou SBOM ausente após assembly para $rid."
+            }
+            $ridChecksums = Join-Path $destination "SHA256SUMS-$rid"
+            if (-not (Test-Path -LiteralPath $ridChecksums -PathType Leaf)) {
+              $files = @($archive, $sbom) | Sort-Object
+              $lines = foreach ($path in $files) {
+                '{0}  {1}' -f (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant(), (Split-Path -Leaf $path)
+              }
+              [IO.File]::WriteAllText($ridChecksums, (($lines -join "`n") + "`n"), [Text.UTF8Encoding]::new($false))
+            }
+          }
+
+      - name: Generate aggregate checksums
+        shell: pwsh
+        run: |
+          ./tools/scripts/ci/Publish-NativeAot.ps1 -ChecksumsOnly -OutputDirectory artifacts/release-assets
+          exit $LASTEXITCODE
+
+      - name: Upload immutable release assets
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-assets
+          path: artifacts/release-assets/*
+          if-no-files-found: error
+          retention-days: 7

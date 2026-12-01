@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Reportar vulnerabilidade
+    url: https://github.com/altivy-it/PocketRelay/security/advisories/new
+    about: Não publique vulnerabilidades em Issues; use um Security Advisory privado.

@@ -1,0 +1,85 @@
+# Semente do Altivy.Groundwork (componente ci): pertence ao projeto.
+# Adicione aqui os jobs do projeto e inclua cada um em "needs" do job Result,
+# que é o ÚNICO check obrigatório da branch padrão (ver .github/CI-CD.md).
+name: CI
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+  merge_group:
+    types: [checks_requested]
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions: {}
+
+# Em PRs e merge groups, uma execução nova espera a anterior: cancelar uma execução em andamento deixa
+# um check Result com falha no mesmo commit e pode bloquear o merge. Pushes/dispatches podem cancelar.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'pull_request' && github.event_name != 'merge_group' }}
+
+jobs:
+  hygiene:
+    name: Hygiene
+    uses: ./.github/workflows/gw-pr-hygiene.yml
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: read
+      checks: read
+
+  gitleaks:
+    name: Gitleaks
+    uses: ./.github/workflows/gw-gitleaks.yml
+    permissions:
+      contents: read
+
+  dotnet:
+    name: .NET
+    uses: ./.github/workflows/gw-dotnet.yml
+    permissions:
+      contents: read
+    with:
+      solution: Altivy.PocketRelay.sln
+      pack: false
+
+  native-aot:
+    name: Native AOT packages
+    uses: ./.github/workflows/gw-native-aot.yml
+    permissions:
+      contents: read
+    with:
+      project-path: "src/Altivy.PocketRelay.Host/Altivy.PocketRelay.Host.csproj"
+      package-name: "pocket-relay"
+      sdk-image: "mcr.microsoft.com/dotnet/sdk:10.0.403-noble@sha256:9c7b6b263d9d4c2e4718e16dae6d75cd8f4b5ccf206f1e7d48a98eb429981b03"
+      version: ${{ format('0.0.0-ci.{0}', github.run_number) }}
+      tag: ''
+      rids: '["linux-x64", "linux-arm64"]'
+      publisher: "Altivy"
+      namespace-base-uri: "https://github.com/altivy-it/PocketRelay"
+      legal-files: '["LICENSE", "THIRD-PARTY-NOTICES.md"]'
+      smoke-script: "tools/scripts/Test-NativeAot.ps1"
+
+  result:
+    name: Result
+    if: ${{ always() }}
+    needs: [hygiene, gitleaks, dotnet, native-aot]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Evaluate required jobs
+        shell: bash
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          set -euo pipefail
+          failed=$(jq -r 'to_entries[] | select(.value.result != "success") | "\(.key)=\(.value.result)"' <<<"$NEEDS")
+          if [[ -n "$failed" ]]; then
+            echo "::error::Jobs obrigatórios sem sucesso: ${failed//$'\n'/, }"
+            exit 1
+          fi
+          echo "Todos os jobs obrigatórios terminaram com sucesso."
