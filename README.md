@@ -61,7 +61,7 @@ com `SHA256SUMS`, SBOM SPDX e atestação de proveniência do GitHub.
 
 | Caminho | Quando usar |
 | --- | --- |
-| **[Instalação pela release](docs/instalacao.md)** (recomendado) | Serviço de usuário do systemd, sem sudo. As ferramentas do agente usam tudo o que existe no host. |
+| **[Instalação pela release](docs/instalacao.md)** (recomendado) | Serviço de usuário do systemd, sem sudo. As ferramentas do agente usam tudo o que existe no host. O assistente `setup` configura, testa e inicia; `pocket-relay doctor`, `upgrade`, `rollback` e `uninstall` cuidam do resto. |
 | **[Container](docs/container.md)** | O servidor não permite instalar um programa novo, mas tem Podman ou Docker. A imagem é montada do mesmo pacote e contém só o Relay; a pasta de projetos, o Claude Code e a rede do host entram por bind. |
 
 Requisitos: Linux x64 ou arm64, o agente instalado e autenticado no host (Claude Code

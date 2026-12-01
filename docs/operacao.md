@@ -8,7 +8,10 @@
 | Log | `tail -f ~/.local/state/pocketrelay/relay.log` | `relay-compose logs -f relay` |
 | Reiniciar (após editar o `relay.env`) | `systemctl --user restart pocket-relay.service` | `relay-compose restart relay` |
 | Parar | `systemctl --user stop pocket-relay.service` | `relay-compose down` |
-| Atualizar | [instalacao.md](instalacao.md#atualizar-voltar-versão-e-remover) | [container.md](container.md#operação) |
+| Conferir tudo | `pocket-relay doctor` | `pocket-relay doctor` |
+| Atualizar | `pocket-relay upgrade` ([manual](instalacao.md#atualizar-voltar-versão-e-remover)) | `pocket-relay upgrade` ([manual](container.md#operação)) |
+| Voltar versão | `pocket-relay rollback` | `pocket-relay rollback` |
+| Remover | `pocket-relay uninstall [--purge]` | `pocket-relay uninstall [--purge]` |
 
 - **Reinício é seguro:** sessões, vínculos e o cartão de composição aberto ficam no SQLite.
   Os processos dos agentes são encerrados de forma limpa e retomados com `--resume` na
@@ -24,9 +27,10 @@
 ## Diagnóstico
 
 Os modos de diagnóstico usam a mesma configuração e encerram em seguida, sem iniciar o
-Relay. No serviço, rode o executável com o `relay.env` carregado
-(`set -a; . ~/.config/relay/relay.env; set +a; ~/.local/lib/pocketrelay/current/Altivy.PocketRelay.Host <modo>`);
-no container, `relay-compose run --rm relay <modo>`.
+Relay. No serviço, passe o `relay.env` com `--env-file`
+(`pocket-relay <modo> --env-file ~/.config/relay/relay.env`); no container,
+`relay-compose run --rm relay <modo>`. Para conferir a instalação inteira de uma vez, use
+`pocket-relay doctor`.
 
 | Modo | O que faz | Saída |
 | --- | --- | --- |
