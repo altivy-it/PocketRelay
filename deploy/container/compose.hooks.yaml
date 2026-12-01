@@ -1,7 +1,7 @@
-# Hooks das sessões do terminal (fonte claude-hooks) com o Relay em container.
+# Hooks das sessões do terminal (agente claude-hooks) com o Relay em container.
 #   install -d -m 700 "$XDG_RUNTIME_DIR/pocketrelay"
-#   echo "RELAY_HOOKS_DIR=$XDG_RUNTIME_DIR/pocketrelay" >> .env
-#   podman compose -f compose.yaml -f compose.podman.yaml -f compose.hooks.yaml up -d
+#   echo "RELAY_HOOKS_DIR=$XDG_RUNTIME_DIR/pocketrelay" >> ~/.config/relay/container.env
+#   acrescente -f container/compose.hooks.yaml aos comandos do compose
 # O cliente pocket-relay-hook roda no host e usa $XDG_RUNTIME_DIR/pocketrelay/hooks.sock,
 # a mesma pasta montada aqui. O Relay confere que o cliente roda com o mesmo UID.
 services:

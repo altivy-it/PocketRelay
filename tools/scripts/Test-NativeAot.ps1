@@ -5,7 +5,7 @@ Smoke do pacote Native AOT do Altivy Pocket Relay.
 .DESCRIPTION
 Chamado por tools/scripts/ci/Publish-NativeAot.ps1 depois de gerar o pacote. Extrai
 pocket-relay-<rid>.tar.gz e confere o conteúdo (Relay, cliente de hooks, unidade systemd,
-exemplo de configuração e arquivos legais). Quando o RID é o da máquina, também:
+exemplo de configuração, definições de container e arquivos legais). Quando o RID é o da máquina, também:
 - inicia o Relay em DryRun com chave, banco e socket temporários e espera "Relay iniciado";
 - roda pocket-relay-hook com stdin vazio e sem Relay, que deve sair com 0 sem escrever nada.
 
@@ -51,7 +51,7 @@ try {
     $hook = Join-Path $extracted 'pocket-relay-hook'
     Assert-Executable $host_
     Assert-Executable $hook
-    foreach ($file in 'systemd/pocket-relay.service', 'relay.env.example', 'LICENSE', 'THIRD-PARTY-NOTICES.md') {
+    foreach ($file in 'systemd/pocket-relay.service', 'relay.env.example', 'container/Containerfile', 'container/compose.yaml', 'container/compose.podman.yaml', 'container/compose.hooks.yaml', 'container/container.env.example', 'LICENSE', 'THIRD-PARTY-NOTICES.md') {
         if (-not (Test-Path -LiteralPath (Join-Path $extracted $file) -PathType Leaf)) { throw "Arquivo ausente no pacote: $file." }
     }
     $unexpected = @(Get-ChildItem -LiteralPath $extracted -Recurse -File | Where-Object { $_.Extension -in '.pdb', '.dbg', '.xml' })

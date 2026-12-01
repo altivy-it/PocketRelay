@@ -1,4 +1,8 @@
-# Tutorial: Teams e uma sessão existente do VS Code no worker
+# Tutorial: Workflow do Teams para o Pocket Relay
+
+> Passo a passo detalhado do Workflow (Power Automate) usado pelo [canal Teams](teams.md). As
+> etapas 6 a 8 cobrem o caminho do Agent Host do VS Code; para o Claude Code, depois da etapa
+> 4.5 siga a [instalação](../instalacao.md).
 
 ## 1. O que vamos configurar
 
@@ -265,12 +269,12 @@ Comportamento:
 
 ### 4.4.2 Sessões do Claude Code pelo Teams
 
-O agente conversacional é o Claude Code instalado no host do Relay (no `servidor-dev`, a
+O agente conversacional é o Claude Code instalado no host do Relay (a
 instalação nativa). Cada sessão é um processo `claude -p` na pasta escolhida; cada uso de
 ferramenta chega como cartão **Aprovar/Recusar**, e um pedido sem resposta no prazo é recusado.
 
 1. Confira o CLI sem Teams (custa um turno do modelo):
-   `dotnet run --project src/Altivy.PocketRelay.Host -- --probe-claude ~/projetos/<pasta-de-teste>`.
+   `Altivy.PocketRelay.Host --probe-claude ~/projetos/<pasta-de-teste>` ([instalação](../instalacao.md#4-conferir-o-agente)).
    A saída mostra o pedido de permissão, a recusa e o fim do turno.
 2. No `relay.env`, declare a fonte (mantenha também a `vscode` se usar o Agent Host):
    `RELAY_Relay__Agents__0__Name=claude` e `RELAY_Relay__Agents__0__Type=claude-code`.
@@ -280,9 +284,8 @@ ferramenta chega como cartão **Aprovar/Recusar**, e um pedido sem resposta no p
    `cl -d <pasta> -r <id>`; `/retomar <id>` traz de volta para o Teams.
 
 Para manter o Relay rodando sem sessão aberta (e de volta após reinício do host), use o serviço
-de usuário `pocket-relay.service` da role `copilot_host` do `workstation-ansible` (tag
-`pocket-relay`, opção `--enable-pocket-relay-service` do wrapper). Ele publica o commit atual do
-clone, lê o mesmo `relay.env` e grava o log em `~/.local/state/pocketrelay/relay.log`.
+de usuário `pocket-relay.service` da [instalação pela release](../instalacao.md#5-instalar-e-iniciar-o-serviço).
+Ele lê o mesmo `relay.env` e grava o log em `~/.local/state/pocketrelay/relay.log`.
 
 ### 4.5 Obter a URL e o bearer
 
@@ -724,19 +727,14 @@ headers/bodies nem exponha `Location`: ele pode conter credenciais na query.
 Não envie o mesmo POST repetidamente se houver timeout: o cartão pode ter sido
 publicado mesmo sem confirmação do cliente. Verifique o histórico primeiro.
 
-## 9. Depois da prova nativa: Podman ou Docker
+## 9. Depois da prova nativa: serviço ou container
 
-A instalação em container está no [README](../README.md#instalação-com-container). Em resumo:
-toda a configuração vem do mesmo `relay.env` usado aqui (montado como `env_file`), e o `.env`
-do compose só tem caminhos e UID/GID (veja [.env.example](../.env.example)):
-
-```bash
-podman compose -f compose.yaml -f compose.podman.yaml up -d --build   # Podman rootless
-docker compose up -d --build                                          # Docker
-```
+Para manter o Relay rodando, instale pela [release](../instalacao.md) como serviço de usuário
+ou, se o servidor não permite instalar programas, em [container](../container.md). Toda a
+configuração vem do mesmo `relay.env` usado aqui.
 
 O container usa a rede do host, porque o Agent Host só aceita loopback. Não execute duas
-instâncias do Relay ao mesmo tempo (container, serviço nativo ou `dotnet run`): elas
+instâncias do Relay ao mesmo tempo (container, serviço ou `dotnet run`): elas
 disputariam o mesmo cartão de composição e publicariam pedidos em dobro.
 
 Fechar o VS Code só deve ser testado **depois** desse ciclo. A continuidade
@@ -785,5 +783,5 @@ formato/negociação são bloqueios explícitos, não motivo para adivinhar IDs.
 - [VS Code: arquitetura do Agent Host](https://code.visualstudio.com/docs/agents/concepts/agent-host).
 - [VS Code: esquema de endpoints da revisão consultada](https://github.com/microsoft/vscode/blob/69047191fc427f2f92828279aae1d90d8eeda7ab/src/vs/platform/agentHost/common/agentHostEndpointRegistry.ts).
 - [VS Code: catálogo de chats da sessão na revisão consultada](https://github.com/microsoft/vscode/blob/69047191fc427f2f92828279aae1d90d8eeda7ab/src/vs/platform/agentHost/common/state/protocol/channels-session/state.ts).
-- [Cliente do Workflow](../src/Altivy.PocketRelay.Channels.Teams/WorkflowWebhookClient.cs).
-- [Conexão e assinatura do worker](../src/Altivy.PocketRelay.Agents.AgentHost/AgentHostWorker.cs).
+- [Cliente do Workflow](../../src/Altivy.PocketRelay.Channels.Teams/WorkflowWebhookClient.cs).
+- [Conexão e assinatura do worker](../../src/Altivy.PocketRelay.Agents.AgentHost/AgentHostWorker.cs).
