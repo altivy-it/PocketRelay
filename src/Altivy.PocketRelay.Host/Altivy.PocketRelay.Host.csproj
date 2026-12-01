@@ -3,6 +3,8 @@
         <OutputType>Exe</OutputType>
         <IsPackable>false</IsPackable>
         <InvariantGlobalization>true</InvariantGlobalization>
+        <!-- LibraryImport (rename, para trocar o link current de forma atomica) gera codigo unsafe. -->
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     </PropertyGroup>
 
     <ItemGroup>
