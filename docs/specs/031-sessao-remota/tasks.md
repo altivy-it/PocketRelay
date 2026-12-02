@@ -185,8 +185,10 @@ As fases 0 e 1 (diagnósticos, Teams Workflow e conector do Agent Host) foram co
     turno com o `clientId` do remetente. Diagnóstico `--probe-ahp-turn <chat> [texto]` pronto
     para a prova em execução, que exige um chat descartável criado no VS Code (os chats
     existentes do `servidor-dev` são de trabalho real e não são usados).
-- [ ] S5-02 Prova SC-009 da spec 029 (T009 a T013) com o canal Teams.
-- [ ] S5-03 Conector `acp` com `copilot --acp` (sessão, prompt, atualizações, permissões).
+- [ ] S5-02 Prova SC-009 com o canal Teams: começar no chat nativo do VS Code, responder pelo
+  Teams a pergunta ou aprovação do mesmo pedido e voltar à mesma conversa no VS Code
+  (ADR-004). Exige um chat descartável no VS Code, como o S5-01.
+- [x] S5-03 Conector `acp` com `copilot --acp` (sessão, prompt, atualizações, permissões).
   - 2026-12-01: `Altivy.PocketRelay.Agents.Acp` (tipo `acp`, `Agents:N:Command`, padrão
     `copilot --acp`, sem shell). Contrato gravado do Copilot CLI 1.0.110 (`initialize` v1,
     `session/new`, `session/load` com replay do histórico, `session/prompt` com `stopReason`,
@@ -198,8 +200,16 @@ As fases 0 e 1 (diagnósticos, Teams Workflow e conector do Agent Host) foram co
     recebem `-32601`. `/terminal` devolve `cd <pasta> && copilot --resume <id>`
     (`IConversationalAgent.TerminalCommand`, por agente). `--probe-acp` conferiu recusa e
     aprovação com o Copilot real no `servidor-dev`. Processo do agente compartilhado
-    (`Application/Agents/AgentProcess`). Falta homologar pelo Teams (S5-04).
-- [ ] S5-04 Homologar R-1 a R-6 com Copilot.
+    (`Application/Agents/AgentProcess`). Homologado pelo Teams no S5-04.
+- [x] S5-04 Homologar R-1 a R-6 com Copilot.
+  - 2026-12-02, Relay 0.3.1 (release, serviço de usuário) no `servidor-dev` com o Teams real e o
+    Copilot CLI 1.0.110, pasta `relay-homolog`: R-1 `/nova relay-homolog copilot` criou a sessão
+    `00eb4025` (sessão ACP `97ed49a5-…`); R-2 resposta pelo cartão de composição; R-3
+    `copilot-r3.txt` aprovado pelo Teams e criado, `copilot-recusa.txt` recusado e não criado;
+    R-4 `copilot-r4.txt` aprovado só pelo celular; R-5 `/terminal` e `copilot --resume <id ACP>`
+    no terminal criou `copilot-r5.txt`; R-6 `/retomar 00eb4025` (log `retomada=True`) respondeu
+    com o arquivo criado no terminal. Achado: o `copilot --resume` usa o id da sessão ACP, não
+    o id curto do Relay; o aviso do `/terminal` passou a trazer o comando em linha própria.
 
 ## Fase 6: Codex
 
@@ -211,5 +221,9 @@ As fases 0 e 1 (diagnósticos, Teams Workflow e conector do Agent Host) foram co
 - [ ] S7-01 Serviço de usuário (Quadlet) com todos os conectores; restart e healthcheck.
 - [ ] S7-02 Métricas e logs sem conteúdo; runbook.
 - [ ] S7-03 Multiusuário (identidades e sessões separadas por usuário do host).
-- [ ] S7-04 Empacotamento e licença do produto.
+- [x] S7-04 Empacotamento e licença do produto.
+  - 2026-12-02: licença MIT; releases com pacote Native AOT `linux-x64`/`linux-arm64`, SBOM SPDX,
+    `SHA256SUMS` e atestação do GitHub (Groundwork); assistente `pocket-relay setup`, `doctor`,
+    `upgrade`, `rollback` e `uninstall`; instalação pelo Ansible (`workstation-ansible`, tag
+    `pocket-relay`, método `release`).
 - [ ] S7-05 Aceite do ADR-006.

@@ -19,8 +19,8 @@ para o canal de mensagens e para a API do próprio agente.
 | **Passagem para o terminal e volta**: `/terminal` devolve `cl -d <pasta> -r <id>`; `/retomar` traz a conversa de volta com o histórico | Pronto |
 | **Sessão continua com sua máquina desligada**; reinício do Relay retoma sessões e o cartão aberto | Pronto |
 | **Agent Host do VS Code** (AHP): perguntas e aprovações de um chat existente do VS Code | Pronto |
-| **Sessões abertas no terminal** (`cl`, `claude --bg`): com `/ausente`, avisos e aprovações chegam ao canal pelos hooks do Claude Code | Pronto (falta homologar no Teams real) |
-| **Sessões remotas do Copilot CLI** (`copilot --acp`): `/nova <pasta> copilot`, conversa, aprovações, `/terminal` | Pronto (falta homologar no Teams real) |
+| **Sessões abertas no terminal** (`cl`, `claude --bg`): com `/ausente`, avisos e aprovações chegam ao canal pelos hooks do Claude Code | Pronto e homologado |
+| **Sessões remotas do Copilot CLI** (`copilot --acp`): `/nova <pasta> copilot`, conversa, aprovações, `/terminal` | Pronto e homologado |
 | Codex | Planejado |
 
 | Canal | Situação |
