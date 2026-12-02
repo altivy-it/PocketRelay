@@ -177,7 +177,7 @@ As fases 0 e 1 (diagnósticos, Teams Workflow e conector do Agent Host) foram co
 
 ## Fase 5: Copilot
 
-- [ ] S5-01 Verificar no AHP 1.0.0 se um cliente adicional pode iniciar turnos no chat.
+- [x] S5-01 Verificar no AHP 1.0.0 se um cliente adicional pode iniciar turnos no chat.
   - 2026-12-01: evidência no código do Agent Host do `code` 1.146.0 (commit `69047191`,
     `agentHostMain.js`): a tabela de ações aceitas de clientes marca `chat/turnStarted` e
     `chat/toolCallConfirmed` como permitidas (`chat/delta` e `chat/responsePart` não), e o
@@ -185,9 +185,28 @@ As fases 0 e 1 (diagnósticos, Teams Workflow e conector do Agent Host) foram co
     turno com o `clientId` do remetente. Diagnóstico `--probe-ahp-turn <chat> [texto]` pronto
     para a prova em execução, que exige um chat descartável criado no VS Code (os chats
     existentes do `servidor-dev` são de trabalho real e não são usados).
-- [ ] S5-02 Prova SC-009 com o canal Teams: começar no chat nativo do VS Code, responder pelo
+  - 2026-12-02, prova em execução no `servidor-dev` (VS Code 1.148.0, commit `661626d0`;
+    Copilot CLI 1.0.118; Relay 0.4.0): chat descartável criado na janela de agentes do VS Code
+    (`ahp-chat:/83a63d7f-…`, sessão `copilotcli:/038d216e-…`, conversa do SDK `bef0e156-…`).
+    `--probe-ahp-turn` despachou `chat/turnStarted` com a mensagem padrão; o host aceitou o
+    turno vindo do cliente adicional, o agente respondeu `ok-relay` e o turno terminou com
+    `chat/turnComplete` (saída `0`). A mensagem e a resposta ficaram gravadas na conversa do
+    Copilot (`events.jsonl` da sessão) e aparecem no chat do VS Code. Achado: com o chat em modo autopilot, o host
+    continua sozinho (duas respostas `ok-relay` e `task_complete`) antes de concluir; para a
+    S5-02 o chat precisa estar no modo de aprovação `default`, senão as permissões são
+    aprovadas automaticamente e não chegam ao Teams.
+- [x] S5-02 Prova SC-009 com o canal Teams: começar no chat nativo do VS Code, responder pelo
   Teams a pergunta ou aprovação do mesmo pedido e voltar à mesma conversa no VS Code
   (ADR-004). Exige um chat descartável no VS Code, como o S5-01.
+  - 2026-12-02, Relay 0.4.0 (serviço de usuário) no `servidor-dev` com o Teams real; agente
+    `vscode` (`agent-host`) inscrito só no chat descartável `ahp-chat:/87146aaa-…` (pasta
+    `relay-homolog`, aprovação `default`, conversa do SDK `c10079e6-…`). No chat nativo do
+    VS Code, "Crie o arquivo s5-02.txt com o texto ok" gerou o pedido de permissão (`shell`);
+    o cartão chegou ao Teams e foi aprovado lá (`ToolConfirmation ... fonte vscode ...
+    Accepted`, 26 s depois do pedido); o VS Code seguiu na mesma conversa, criou
+    `s5-02.txt` (`ok`) e concluiu a resposta. Achado: o Agent Host fecha a conexão do Relay
+    de tempos em tempos (`Conexao com o Agent Host encerrada (closed)`); o Relay reconecta e
+    reassina sozinho, e o pedido foi entregue mesmo assim.
 - [x] S5-03 Conector `acp` com `copilot --acp` (sessão, prompt, atualizações, permissões).
   - 2026-12-01: `Altivy.PocketRelay.Agents.Acp` (tipo `acp`, `Agents:N:Command`, padrão
     `copilot --acp`, sem shell). Contrato gravado do Copilot CLI 1.0.110 (`initialize` v1,
