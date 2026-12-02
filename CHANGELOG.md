@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.1](https://github.com/altivy-it/PocketRelay/compare/v0.3.0...v0.3.1) (2026-12-02)
+
+
+### Corrigido
+
+* **host:** aceitar a 0.3.0-rc.1 no upgrade e no rollback ([#6](https://github.com/altivy-it/PocketRelay/issues/6)) ([53c0c6c](https://github.com/altivy-it/PocketRelay/commit/53c0c6cfcd5ba3969cecd4494e671bb59ca62e62))
+
 ## [0.3.0](https://github.com/altivy-it/PocketRelay/compare/v0.2.0...v0.3.0) (2026-12-01)
 
 
