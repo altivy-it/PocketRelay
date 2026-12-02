@@ -64,6 +64,14 @@ com `SHA256SUMS`, SBOM SPDX e atestação de proveniência do GitHub.
 | **[Instalação pela release](docs/instalacao.md)** (recomendado) | Serviço de usuário do systemd, sem sudo. As ferramentas do agente usam tudo o que existe no host. O assistente `setup` configura, testa e inicia; `pocket-relay doctor`, `upgrade`, `rollback` e `uninstall` cuidam do resto. |
 | **[Container](docs/container.md)** | O servidor não permite instalar um programa novo, mas tem Podman ou Docker. A imagem é montada do mesmo pacote e contém só o Relay; a pasta de projetos, o Claude Code e a rede do host entram por bind. |
 
+Instalação rápida (sem sudo; leia o script antes):
+
+```bash
+curl -fsSLO https://github.com/altivy-it/PocketRelay/releases/latest/download/install.sh
+curl -fsSLO https://github.com/altivy-it/PocketRelay/releases/latest/download/SHA256SUMS
+sha256sum --check --ignore-missing SHA256SUMS && bash install.sh
+```
+
 Requisitos: Linux x64 ou arm64, o agente instalado e autenticado no host (Claude Code
 **2.1.332** validado) e um canal configurado ([Teams](docs/canais/teams.md#1-criar-o-workflow)).
 
