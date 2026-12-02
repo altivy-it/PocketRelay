@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.4.0](https://github.com/altivy-it/PocketRelay/compare/v0.3.1...v0.4.0) (2026-12-02)
+
+
+### Adicionado
+
+* **release:** install.sh como asset da release para a instalação rápida ([#10](https://github.com/altivy-it/PocketRelay/issues/10)) ([37544bb](https://github.com/altivy-it/PocketRelay/commit/37544bbc434a3ce7589c971a428bc7c481c4c950))
+
+
+### Corrigido
+
+* **host:** umask padrão para os agentes e unidade atualizada no upgrade ([#9](https://github.com/altivy-it/PocketRelay/issues/9)) ([5e760a3](https://github.com/altivy-it/PocketRelay/commit/5e760a3e2e5ba4697f17cc837f1fd4f53ba4636a))
+
 ## [0.3.1](https://github.com/altivy-it/PocketRelay/compare/v0.3.0...v0.3.1) (2026-12-02)
 
 
