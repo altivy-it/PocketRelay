@@ -43,11 +43,11 @@ internal sealed class FakeReleaseSource(string folder) : IReleaseSource
     public ReleaseInfo? Latest { get; private set; }
 
     /// <summary>Gera <c>pocket-relay-&lt;rid&gt;.tar.gz</c> e o <c>SHA256SUMS</c> de uma versão.</summary>
-    public ReleaseInfo Publish(string version, bool latest = true, bool corruptChecksum = false)
+    public ReleaseInfo Publish(string version, bool latest = true, bool corruptChecksum = false, string? unit = null)
     {
         var release = Path.Combine(folder, version);
         var content = Path.Combine(release, "content");
-        SetupTestPackage.Create(content);
+        SetupTestPackage.Create(content, unit);
         var asset = Path.Combine(release, PackageInstaller.PackageAsset(ProductVersion.Rid));
         using (var file = File.Create(asset))
         using (var gzip = new GZipStream(file, CompressionLevel.Fastest))
@@ -95,7 +95,9 @@ internal static class SetupTestPackage
         #RELAY_Relay__Sessions__AllowedRoots__0=/home/<usuario>/projetos
         """;
 
-    public static void Create(string folder)
+    public const string Unit = "[Service]\nExecStart=%h/.local/lib/pocketrelay/current/Altivy.PocketRelay.Host\n";
+
+    public static void Create(string folder, string? unit = null)
     {
         _ = Directory.CreateDirectory(Path.Combine(folder, "systemd"));
         foreach (var executable in new[] { InstallLayout.HostExecutable, InstallLayout.HookExecutable })
@@ -105,7 +107,7 @@ internal static class SetupTestPackage
             File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute | UnixFileMode.GroupRead | UnixFileMode.GroupExecute | UnixFileMode.OtherRead | UnixFileMode.OtherExecute);
         }
 
-        File.WriteAllText(Path.Combine(folder, "systemd", InstallLayout.UnitName), "[Service]\nExecStart=%h/.local/lib/pocketrelay/current/Altivy.PocketRelay.Host\n");
+        File.WriteAllText(Path.Combine(folder, "systemd", InstallLayout.UnitName), unit ?? Unit);
         File.WriteAllText(Path.Combine(folder, "relay.env.example"), Example);
     }
 }

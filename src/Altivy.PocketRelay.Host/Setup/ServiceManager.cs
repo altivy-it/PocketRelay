@@ -23,6 +23,28 @@ internal sealed class ServiceManager(InstallLayout layout, IProcessRunner runner
         _ = await SystemctlAsync(cancellationToken, "daemon-reload");
     }
 
+    /// <summary>
+    /// Troca a unidade instalada pela do pacote <paramref name="toDirectory"/> quando ela é,
+    /// sem alterações, a do pacote <paramref name="fromDirectory"/>. Uma unidade personalizada
+    /// (por exemplo, a do Ansible) nunca é trocada. Devolve se trocou.
+    /// </summary>
+    public async Task<bool> RefreshUnitAsync(string fromDirectory, string toDirectory, CancellationToken cancellationToken)
+    {
+        var from = Path.Combine(fromDirectory, "systemd", InstallLayout.UnitName);
+        var to = Path.Combine(toDirectory, "systemd", InstallLayout.UnitName);
+        if (!IsInstalled || !File.Exists(from) || !File.Exists(to))
+            return false;
+
+        var installed = await File.ReadAllTextAsync(layout.UnitFile, cancellationToken);
+        var next = await File.ReadAllTextAsync(to, cancellationToken);
+        if (installed == next || installed != await File.ReadAllTextAsync(from, cancellationToken))
+            return false;
+
+        PrivateFiles.Write(layout.UnitFile, next);
+        _ = await SystemctlAsync(cancellationToken, "daemon-reload");
+        return true;
+    }
+
     public Task<ProcessResult> EnableAsync(CancellationToken cancellationToken) => SystemctlAsync(cancellationToken, "enable", InstallLayout.UnitName);
 
     public Task<ProcessResult> RestartAsync(CancellationToken cancellationToken) => SystemctlAsync(cancellationToken, "restart", InstallLayout.UnitName);
