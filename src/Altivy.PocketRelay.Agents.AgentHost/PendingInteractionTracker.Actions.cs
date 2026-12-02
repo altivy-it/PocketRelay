@@ -30,6 +30,7 @@ internal sealed partial class PendingInteractionTracker
                 return null;
             case AhpProtocol.TurnComplete:
             case AhpProtocol.TurnCancelled:
+            case AhpProtocol.ChatError:
                 RemoveTurn(AhpStateReader.GetString(action, "turnId"));
                 return null;
             default:

@@ -30,6 +30,13 @@ public sealed class RelayOptionsValidatorTest
     }
 
     [Fact]
+    public void ChatChannelIsOptionalForAgentHost()
+    {
+        _validator.Validate(null, TestData.Options(options => options.AgentHost.ChatChannel = string.Empty))
+            .Succeeded.ShouldBeTrue();
+    }
+
+    [Fact]
     public void RejectsChatChannelOutsideAgentHostScheme()
     {
         _validator.Validate(null, TestData.Options(options => options.AgentHost.ChatChannel = "ahp-session:/x"))

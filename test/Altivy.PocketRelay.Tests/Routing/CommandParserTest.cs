@@ -9,6 +9,11 @@ public sealed class CommandParserTest
 {
     [Theory]
     [InlineData("/nova api", "New")]
+    [InlineData("/chats", "Chats")]
+    [InlineData("/conectar aaaa1111", "Attach")]
+    [InlineData("/attach aaaa1111", "Attach")]
+    [InlineData("/espelho tudo", "Mirror")]
+    [InlineData("/mirror all", "Mirror")]
     [InlineData("/NEW api", "New")]
     [InlineData("/sessoes", "Sessions")]
     [InlineData("/sessões", "Sessions")]

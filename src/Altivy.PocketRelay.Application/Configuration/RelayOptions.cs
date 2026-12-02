@@ -283,7 +283,10 @@ internal sealed class AgentHostOptions
     /// <summary>Arquivo privado com o token de conexao do Agent Host.</summary>
     public string TokenFile { get; set; } = string.Empty;
 
-    /// <summary>Canal do chat existente, no formato <c>ahp-chat:/&lt;id&gt;</c>.</summary>
+    /// <summary>
+    /// Chat fixo observado para aprovações, no formato <c>ahp-chat:/&lt;id&gt;</c>. Opcional: os chats
+    /// conduzidos pelo canal são escolhidos com <c>/chats</c> e <c>/conectar</c>.
+    /// </summary>
     public string ChatChannel { get; set; } = string.Empty;
 
     public TimeSpan EchoTimeout { get; set; } = TimeSpan.FromSeconds(15);

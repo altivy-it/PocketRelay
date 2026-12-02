@@ -10,7 +10,8 @@ namespace Altivy.PocketRelay.Agents.AgentHost.Discovery;
 /// <param name="ChatResource">URI do chat (<c>ahp-chat:/...</c>), valor de <c>AgentHost:ChatChannel</c>.</param>
 /// <param name="ChatTitle">Titulo do chat, quando informado pelo host.</param>
 /// <param name="IsDefault">Indica se e o <c>defaultChat</c> da sessao.</param>
-internal sealed record DiscoveredChat(string SessionResource, string SessionTitle, string ChatResource, string? ChatTitle, bool IsDefault);
+/// <param name="WorkingDirectory">Pasta de trabalho da sessao (primeira de <c>workingDirectories</c>), quando informada.</param>
+internal sealed record DiscoveredChat(string SessionResource, string SessionTitle, string ChatResource, string? ChatTitle, bool IsDefault, string? WorkingDirectory = null);
 
 /// <summary>Lista as sessoes e os chats do Agent Host para descobrir o valor de <c>AgentHost:ChatChannel</c>.</summary>
 internal interface IChatDiscovery
@@ -69,6 +70,7 @@ internal sealed class ChatDiscovery(IAhpConnectionFactory connectionFactory, ISe
             return [];
 
         var defaultChat = AhpStateReader.GetString(state, "defaultChat");
+        var workingDirectory = ReadWorkingDirectory(state);
         return catalog.EnumerateArray()
             .Where(chat => chat.ValueKind == JsonValueKind.Object)
             .Select(chat => (Resource: AhpStateReader.GetString(chat, "resource"), Title: AhpStateReader.ReadText(chat, "title")))
@@ -78,8 +80,22 @@ internal sealed class ChatDiscovery(IAhpConnectionFactory connectionFactory, ISe
                 sessionTitle,
                 chat.Resource!,
                 string.IsNullOrEmpty(chat.Title) ? null : chat.Title,
-                string.Equals(chat.Resource, defaultChat, StringComparison.Ordinal)))
+                string.Equals(chat.Resource, defaultChat, StringComparison.Ordinal),
+                workingDirectory))
             .ToList();
+    }
+
+    /// <summary>Primeira pasta de <c>workingDirectories</c> como caminho local (URIs <c>file://</c>).</summary>
+    internal static string? ReadWorkingDirectory(JsonElement state)
+    {
+        if (!state.TryGetProperty("workingDirectories", out var directories) || directories.ValueKind != JsonValueKind.Array)
+            return null;
+
+        var first = directories.EnumerateArray().Select(item => item.ValueKind == JsonValueKind.String ? item.GetString() : null).FirstOrDefault(item => !string.IsNullOrEmpty(item));
+        if (first is null)
+            return null;
+
+        return Uri.TryCreate(first, UriKind.Absolute, out var uri) && uri.IsFile ? uri.LocalPath : null;
     }
 
     private static List<(string Resource, string Title)> ReadSessions(JsonElement result)

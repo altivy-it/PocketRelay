@@ -176,9 +176,44 @@ public sealed class SqliteSessionStoreTest : IDisposable
         SqliteConnection.ClearAllPools();
         using var store = Store();
 
-        (await store.GetAsync("aaaabbbbccccddddeeeeffff00001111", CancellationToken.None))!.Agent.ShouldBe("claude");
+        var upgraded = (await store.GetAsync("aaaabbbbccccddddeeeeffff00001111", CancellationToken.None))!;
+        upgraded.Agent.ShouldBe("claude");
+        upgraded.MirrorAll.ShouldBeFalse();
         await store.SetStateAsync("teams", "composer", "x", CancellationToken.None);
         (await store.GetStateAsync("teams", "composer", CancellationToken.None)).ShouldBe("x");
+    }
+
+    [Fact]
+    public async Task MirrorModeIsSavedAndUpdated()
+    {
+        using var store = Store();
+        var session = AgentSession.Create("vscode", "/a", DateTimeOffset.UnixEpoch) with { AgentSessionId = "ahp-chat:/x", MirrorAll = true };
+
+        await store.SaveAsync(session, CancellationToken.None);
+        (await store.GetAsync(session.Id, CancellationToken.None))!.MirrorAll.ShouldBeTrue();
+
+        await store.SaveAsync(session with { MirrorAll = false }, CancellationToken.None);
+        (await store.GetAsync(session.Id, CancellationToken.None)).ShouldBe(session with { MirrorAll = false });
+    }
+
+    [Fact]
+    public async Task VersionFourDowngradedToThreeUpgradesAgainKeepingMirror()
+    {
+        var session = AgentSession.Create("vscode", "/a", DateTimeOffset.UnixEpoch) with { MirrorAll = true };
+        using (var store = Store())
+            await store.SaveAsync(session, CancellationToken.None);
+
+        await using (var connection = new SqliteConnection($"Data Source={_file}"))
+        {
+            await connection.OpenAsync();
+            await using var command = connection.CreateCommand();
+            command.CommandText = "PRAGMA user_version = 3";
+            _ = await command.ExecuteNonQueryAsync();
+        }
+
+        SqliteConnection.ClearAllPools();
+        using var reopened = Store();
+        (await reopened.GetAsync(session.Id, CancellationToken.None))!.MirrorAll.ShouldBeTrue();
     }
 
     [Fact]

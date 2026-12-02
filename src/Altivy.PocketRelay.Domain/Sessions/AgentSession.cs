@@ -41,6 +41,12 @@ internal sealed record AgentSession(
     /// <summary>Id curto exibido no canal e aceito pelos comandos.</summary>
     public string ShortId => Id[..ShortIdLength];
 
+    /// <summary>
+    /// Espelhamento de uma conversa conduzida também fora do Relay (ex.: chat do VS Code):
+    /// <see langword="false"/> mostra no canal só os turnos iniciados pelo canal; <see langword="true"/>, todos.
+    /// </summary>
+    public bool MirrorAll { get; init; }
+
     public static AgentSession Create(string agent, string folder, DateTimeOffset now) =>
         new(Guid.NewGuid().ToString("N"), agent, folder, SessionOwner.Relay, SessionStatus.Starting, null, now, now);
 }

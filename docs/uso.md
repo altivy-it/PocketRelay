@@ -71,6 +71,9 @@ Digite no cartão de composição e clique **Enviar** (ou use os atalhos):
 | `/parear <código>` | Autoriza a sua identidade com o código gerado no host por `--pair` ([detalhes](configuracao.md#identidades-e-pareamento)) |
 | `/identidades` | Lista as identidades autorizadas (configuradas e pareadas) |
 | `/esquecer <id>` | Remove uma identidade pareada (id curto de `/identidades`) |
+| `/chats [agente]` | Lista os chats do VS Code (Agent Host) cujas pastas estão nas pastas permitidas ([detalhes](agentes/vscode-agent-host.md#conduzir-um-chat-do-vs-code-pelo-canal)) |
+| `/conectar <chat> [agente] [teams\|tudo]` | Liga um chat existente do VS Code a uma sessão: as mensagens daqui vão para ele e as aprovações dele chegam aqui |
+| `/espelho [teams\|tudo]` | Na sessão conectada a um chat do VS Code: `teams` mostra só os turnos enviados pelo canal; `tudo`, também os iniciados no VS Code |
 | `/novo-cartao` | Publica um cartão de composição novo no fim da conversa (útil quando o atual ficou lá em cima); o anterior deixa de valer |
 | `/ajuda` | Mostra a ajuda |
 
