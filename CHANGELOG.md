@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.5.0](https://github.com/altivy-it/PocketRelay/compare/v0.4.0...v0.5.0) (2026-12-02)
+
+
+### Adicionado
+
+* **agent-host:** conversa pelo canal com chats existentes do VS Code (S5-05) ([#14](https://github.com/altivy-it/PocketRelay/issues/14)) ([c7c4f66](https://github.com/altivy-it/PocketRelay/commit/c7c4f6652fbee3c409aa8373e781d537df826bb0))
+
+
+### Corrigido
+
+* **agent-host:** enviar o modelo do chat no turno e mostrar o erro do VS Code ([#17](https://github.com/altivy-it/PocketRelay/issues/17)) ([1b1373e](https://github.com/altivy-it/PocketRelay/commit/1b1373e263ec96b56f041dc95e5da31d3d799ba0))
+
 ## [0.4.0](https://github.com/altivy-it/PocketRelay/compare/v0.3.1...v0.4.0) (2026-12-02)
 
 
