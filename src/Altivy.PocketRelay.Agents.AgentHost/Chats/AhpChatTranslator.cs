@@ -24,6 +24,8 @@ internal sealed class AhpChatTranslator(string sessionId, string clientId, TimeP
     private string? _textPart;
     private string? _followed;
     private string? _activeTurn;
+    private string? _partError;
+    private JsonElement? _model;
     private DateTimeOffset _followedStart;
     private volatile bool _mirrorAll;
 
@@ -41,6 +43,20 @@ internal sealed class AhpChatTranslator(string sessionId, string clientId, TimeP
         {
             lock (_sync)
                 return _activeTurn;
+        }
+    }
+
+    /// <summary>
+    /// Modelo a enviar no próximo turno: o do seletor do chat (<c>draft.model</c>) na assinatura ou
+    /// reconexão, depois o do último <c>chat/turnStarted</c> que trouxe modelo. Sem ele, o host pode
+    /// falhar ao criar a sessão do modelo ("Session was not created with authentication info").
+    /// </summary>
+    public JsonElement? Model
+    {
+        get
+        {
+            lock (_sync)
+                return _model;
         }
     }
 
@@ -82,6 +98,7 @@ internal sealed class AhpChatTranslator(string sessionId, string clientId, TimeP
                 CompleteFollowed(events, null);
             }
 
+            _model = ModelFromState(chatState) ?? _model;
             _activeTurn = active;
             if (active is not null && _followed is null && (_relayTurns.Contains(active) || _mirrorAll))
                 Follow(active);
@@ -141,8 +158,7 @@ internal sealed class AhpChatTranslator(string sessionId, string clientId, TimeP
                     CompleteTool(action, events);
                     break;
                 case AhpProtocol.ChatError:
-                    events.Add(new AgentError(sessionId, Now, $"O turno falhou no VS Code: {ErrorMessage(action)}"));
-                    CompleteFollowed(events, Duration(action));
+                    FailFollowed(action, events);
                     break;
                 case AhpProtocol.TurnCancelled:
                     _ = _text.Append(_text.Length > 0 ? "\n\n" : string.Empty).Append("(turno interrompido)");
@@ -165,6 +181,9 @@ internal sealed class AhpChatTranslator(string sessionId, string clientId, TimeP
             return;
 
         _activeTurn = turnId;
+        if (action.TryGetProperty("message", out var sent) && ModelOf(sent) is { } model)
+            _model = model;
+
         var fromRelay = _relayTurns.Contains(turnId) || IsOwnEcho(parameters);
         if (_followed is not null && !string.Equals(_followed, turnId, StringComparison.Ordinal))
             CompleteFollowed(events, null);
@@ -192,14 +211,23 @@ internal sealed class AhpChatTranslator(string sessionId, string clientId, TimeP
         _followedStart = Now;
         _ = _text.Clear();
         _textPart = null;
+        _partError = null;
         _tools.Clear();
     }
 
     private void ApplyPart(JsonElement action)
     {
-        if (!action.TryGetProperty("part", out var part)
-            || part.ValueKind != JsonValueKind.Object
-            || JsonReader.GetString(part, "kind") != "markdown")
+        if (!action.TryGetProperty("part", out var part) || part.ValueKind != JsonValueKind.Object)
+            return;
+
+        var kind = JsonReader.GetString(part, "kind");
+        if (kind == "error")
+        {
+            _partError = NestedMessage(part) ?? _partError;
+            return;
+        }
+
+        if (kind != "markdown")
             return;
 
         var partId = JsonReader.GetString(part, "id");
@@ -208,6 +236,13 @@ internal sealed class AhpChatTranslator(string sessionId, string clientId, TimeP
 
         _textPart = partId;
         _ = _text.Append(JsonReader.GetString(part, "content"));
+    }
+
+    private void FailFollowed(JsonElement action, List<ConversationEvent> events)
+    {
+        var message = ErrorMessage(action) ?? _partError ?? "erro sem detalhes";
+        events.Add(new AgentError(sessionId, Now, $"O turno falhou no VS Code: {message}"));
+        CompleteFollowed(events, Duration(action));
     }
 
     private void RememberInput(JsonElement action)
@@ -266,6 +301,7 @@ internal sealed class AhpChatTranslator(string sessionId, string clientId, TimeP
         _followed = null;
         _ = _text.Clear();
         _textPart = null;
+        _partError = null;
         _tools.Clear();
     }
 
@@ -312,16 +348,53 @@ internal sealed class AhpChatTranslator(string sessionId, string clientId, TimeP
         };
     }
 
-    private static string ErrorMessage(JsonElement element)
+    /// <summary>
+    /// Mensagem de erro em <c>part.error.message</c> (forma gravada pelo Agent Host 1.148.0),
+    /// <c>part.message</c>, <c>error.message</c> ou <c>message</c>.
+    /// </summary>
+    private static string? ErrorMessage(JsonElement element) =>
+        element.TryGetProperty("part", out var part) && part.ValueKind == JsonValueKind.Object && NestedMessage(part) is { } fromPart
+            ? fromPart
+            : NestedMessage(element);
+
+    private static string? NestedMessage(JsonElement element)
     {
-        foreach (var name in new[] { "part", "error" })
+        if (element.TryGetProperty("error", out var error) && error.ValueKind == JsonValueKind.Object
+            && JsonReader.GetString(error, "message") is { Length: > 0 } nested)
+            return nested;
+
+        return JsonReader.GetString(element, "message") is { Length: > 0 } message ? message : null;
+    }
+
+    /// <summary>Modelo do seletor (<c>draft.model</c>) ou, sem ele, o do último turno que trouxe modelo.</summary>
+    internal static JsonElement? ModelFromState(JsonElement chatState)
+    {
+        if (chatState.ValueKind != JsonValueKind.Object)
+            return null;
+
+        if (chatState.TryGetProperty("draft", out var draft) && ModelOf(draft) is { } selected)
+            return selected;
+
+        if (!chatState.TryGetProperty("turns", out var turns) || turns.ValueKind != JsonValueKind.Array)
+            return null;
+
+        JsonElement? last = null;
+        foreach (var turn in turns.EnumerateArray())
         {
-            if (element.TryGetProperty(name, out var inner) && inner.ValueKind == JsonValueKind.Object && JsonReader.GetString(inner, "message") is { } nested)
-                return nested;
+            if (turn.ValueKind == JsonValueKind.Object && turn.TryGetProperty("message", out var message) && ModelOf(message) is { } used)
+                last = used;
         }
 
-        return JsonReader.GetString(element, "message") ?? "erro sem detalhes";
+        return last;
     }
+
+    private static JsonElement? ModelOf(JsonElement container) =>
+        container.ValueKind == JsonValueKind.Object
+        && container.TryGetProperty("model", out var model)
+        && model.ValueKind == JsonValueKind.Object
+        && JsonReader.GetString(model, "id") is { Length: > 0 }
+            ? model.Clone()
+            : null;
 
     private static TimeSpan? Duration(JsonElement action) =>
         action.TryGetProperty("duration", out var duration) && duration.TryGetDouble(out var milliseconds) && milliseconds > 0

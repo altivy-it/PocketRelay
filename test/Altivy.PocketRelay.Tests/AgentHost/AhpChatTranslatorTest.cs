@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Altivy.PocketRelay.Agents.AgentHost;
 using Altivy.PocketRelay.Agents.AgentHost.Chats;
 using Altivy.PocketRelay.Domain.Conversation;
 using Shouldly;
@@ -149,6 +150,88 @@ public sealed class AhpChatTranslatorTest
         _ = failed[1].ShouldBeOfType<TurnCompleted>();
         cancelled.ShouldHaveSingleItem().ShouldBeOfType<TurnCompleted>().FinalText.ShouldBe("Come\n\n(turno interrompido)");
         translator.ActiveTurn.ShouldBeNull();
+    }
+
+    [Fact]
+    public void ErrorMessageRecordedByAgentHostIsShown()
+    {
+        const string Failure = "Execution failed: model resolution leaf failed: GenericFailure, Session was not created with authentication info or custom provider";
+        var translator = Translator();
+        translator.ExpectRelayTurn("t1");
+        translator.ExpectRelayTurn("t2");
+
+        var nested = Replay(translator,
+        [
+            Action("""{"type":"chat/turnStarted","turnId":"t1","message":{"text":"oi"}}"""),
+            Action($$$"""{"type":"chat/error","turnId":"t1","duration":46,"part":{"kind":"error","error":{"errorType":"query","message":"{{{Failure}}}"},"resumable":true}}"""),
+        ]);
+        var fromPart = Replay(translator,
+        [
+            Action("""{"type":"chat/turnStarted","turnId":"t2","message":{"text":"oi"}}"""),
+            Action($$$$"""{"type":"chat/responsePart","turnId":"t2","part":{"kind":"error","error":{"errorType":"query","message":"{{{{Failure}}}}"}}}"""),
+            Action("""{"type":"chat/error","turnId":"t2","duration":17}"""),
+        ]);
+
+        nested[0].ShouldBeOfType<AgentError>().Message.ShouldBe($"O turno falhou no VS Code: {Failure}");
+        fromPart[0].ShouldBeOfType<AgentError>().Message.ShouldBe($"O turno falhou no VS Code: {Failure}");
+        _ = fromPart[1].ShouldBeOfType<TurnCompleted>();
+    }
+
+    [Fact]
+    public void ErrorWithoutMessageSaysSo()
+    {
+        var translator = Translator();
+        translator.ExpectRelayTurn("t1");
+
+        var events = Replay(translator,
+        [
+            Action("""{"type":"chat/turnStarted","turnId":"t1","message":{"text":"oi"}}"""),
+            Action("""{"type":"chat/error","turnId":"t1"}"""),
+        ]);
+
+        events[0].ShouldBeOfType<AgentError>().Message.ShouldBe("O turno falhou no VS Code: erro sem detalhes");
+    }
+
+    [Fact]
+    public void ModelComesFromTheChatSelectorThenFromTheLastTurnStarted()
+    {
+        var translator = Translator();
+        translator.Model.ShouldBeNull();
+
+        _ = translator.Reset(TestData.Json("""
+            {"turns":[{"id":"a","message":{"text":"x","model":{"id":"claude-opus-5.5"}}}],
+             "draft":{"text":"","model":{"id":"auto","config":{"autoTier":"hydrafusion"}}}}
+            """));
+        translator.Model!.Value.GetRawText().ShouldBe("""{"id":"auto","config":{"autoTier":"hydrafusion"}}""");
+
+        _ = translator.Translate(Action("""{"type":"chat/turnStarted","turnId":"b","message":{"text":"y","model":{"id":"gpt-5"}}}"""));
+        translator.Model!.Value.GetProperty("id").GetString().ShouldBe("gpt-5");
+
+        _ = translator.Translate(Action("""{"type":"chat/turnStarted","turnId":"c","message":{"text":"z"}}"""));
+        translator.Model!.Value.GetProperty("id").GetString().ShouldBe("gpt-5");
+    }
+
+    [Fact]
+    public void ModelFallsBackToTheLastTurnWhenTheSelectorHasNone()
+    {
+        var model = AhpChatTranslator.ModelFromState(TestData.Json("""
+            {"turns":[{"id":"a","message":{"model":{"id":"claude-opus-5.5"}}},{"id":"b","message":{"text":"sem modelo"}}],"draft":{"text":""}}
+            """));
+
+        model!.Value.GetProperty("id").GetString().ShouldBe("claude-opus-5.5");
+        AhpChatTranslator.ModelFromState(TestData.Json("""{"turns":[]}""")).ShouldBeNull();
+    }
+
+    [Fact]
+    public void TurnStartedCarriesTheModelWhenKnown()
+    {
+        var model = TestData.Json("""{"id":"auto","config":{"autoTier":"hydrafusion"}}""");
+
+        var withModel = AhpActionFactory.TurnStarted("t1", "oi", DateTimeOffset.UnixEpoch, model);
+        var without = AhpActionFactory.TurnStarted("t1", "oi", DateTimeOffset.UnixEpoch);
+
+        withModel["message"]!["model"]!.ToJsonString().ShouldBe("""{"id":"auto","config":{"autoTier":"hydrafusion"}}""");
+        without["message"]!.AsObject().ContainsKey("model").ShouldBeFalse();
     }
 
     [Fact]

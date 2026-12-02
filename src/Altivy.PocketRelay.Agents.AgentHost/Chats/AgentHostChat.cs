@@ -76,7 +76,7 @@ internal sealed partial class AgentHostChat : IAsyncDisposable
 
         var turnId = Guid.NewGuid().ToString();
         _translator.ExpectRelayTurn(turnId);
-        var status = await _session.DispatchAsync(AhpActionFactory.TurnStarted(turnId, text, Now), cancellationToken);
+        var status = await _session.DispatchAsync(AhpActionFactory.TurnStarted(turnId, text, Now, _translator.Model), cancellationToken);
         if (status == DispatchStatus.Accepted)
             return;
 
