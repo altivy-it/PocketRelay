@@ -253,6 +253,15 @@ As fases 0 e 1 (diagnósticos, Teams Workflow e conector do Agent Host) foram co
     seguinte do VS Code ficou só no VS Code. O Agent Host fechou a conexão várias vezes e o Relay
     reconectou sem perder a aprovação. Ajuste da homologação: turno espelhado não publica mais o
     cartão de estado ("Busy"), só o aviso da mensagem.
+  - 2026-12-02, validação da `0.5.0-rc.1` no `tux-lab`: com o seletor do chat em **Auto**, os
+    turnos enviados pelo Teams (sessão `30f92eb2`) falharam em menos de 50 ms com "model
+    resolution leaf failed: GenericFailure, Session was not created with authentication info or
+    custom provider", e o Teams mostrou "erro sem detalhes". Causas: o `chat/turnStarted` do Relay
+    ia sem `message.model` (o VS Code sempre envia) e o texto do erro vem em
+    `part.error.message`, que o tradutor não lia. Prova pelo AHP: com o modelo do seletor
+    (`draft.model`, `auto` com a configuração) o turno concluiu em 5,7 s. Correção: o Relay envia
+    o modelo do seletor, lido na assinatura e em cada reconexão, ou o do último `chat/turnStarted`
+    que trouxe modelo, e mostra a mensagem de erro do host. Sem escolher modelo fixo.
 
 ## Fase 6: Codex
 

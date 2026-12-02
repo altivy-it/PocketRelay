@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
 
 namespace Altivy.PocketRelay.Agents.AgentHost;
@@ -70,14 +71,24 @@ internal static class AhpActionFactory
         return action;
     }
 
-    /// <summary>Início de turno pelo cliente, no formato aceito pelo Agent Host 1.146.0 e 1.148.0 (S5-01).</summary>
-    public static JsonObject TurnStarted(string turnId, string text, DateTimeOffset startedAt) => new()
+    /// <summary>
+    /// Início de turno pelo cliente, no formato aceito pelo Agent Host 1.146.0 e 1.148.0 (S5-01), com o
+    /// modelo do chat quando conhecido (<c>message.model</c>, como o VS Code envia).
+    /// </summary>
+    public static JsonObject TurnStarted(string turnId, string text, DateTimeOffset startedAt, JsonElement? model = null)
     {
-        ["type"] = AhpProtocol.TurnStarted,
-        ["turnId"] = turnId,
-        ["startedAt"] = startedAt.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
-        ["message"] = new JsonObject { ["text"] = text, ["origin"] = new JsonObject { ["kind"] = "user" } },
-    };
+        var message = new JsonObject { ["text"] = text, ["origin"] = new JsonObject { ["kind"] = "user" } };
+        if (model is { ValueKind: JsonValueKind.Object } selected)
+            message["model"] = JsonNode.Parse(selected.GetRawText());
+
+        return new()
+        {
+            ["type"] = AhpProtocol.TurnStarted,
+            ["turnId"] = turnId,
+            ["startedAt"] = startedAt.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
+            ["message"] = message,
+        };
+    }
 
     /// <summary>Interrompe o turno em andamento.</summary>
     public static JsonObject TurnCancelled(string turnId) => new()
