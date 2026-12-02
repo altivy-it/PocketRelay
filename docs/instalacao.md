@@ -71,7 +71,8 @@ Depois, o dia a dia (com `~/.local/bin` no `PATH`):
 | `pocket-relay setup` | Roda o assistente de novo (reconfigurar, trocar de modo). |
 
 `upgrade`, `rollback` e `uninstall` pedem confirmação; `--yes` confirma direto. Versões
-anteriores à 0.3.0 não têm o assistente: para elas, use a instalação manual abaixo.
+anteriores à 0.3.0 (exceto a candidata `0.3.0-rc.1`) não têm o assistente: para elas, use a
+instalação manual abaixo.
 
 ### Sem perguntas (automação)
 

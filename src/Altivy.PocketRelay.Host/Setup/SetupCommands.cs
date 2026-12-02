@@ -25,10 +25,11 @@ internal sealed record SetupContext(
     public TimeSpan StartTimeout { get; init; } = TimeSpan.FromSeconds(45);
 
     /// <summary>
-    /// Primeira versão com os subcomandos de instalação. Ativar uma anterior deixaria o comando
-    /// <c>pocket-relay</c> apontando para um binário sem <c>upgrade</c> nem <c>rollback</c>.
+    /// Primeira versão publicada com os subcomandos de instalação (a candidata da 0.3.0). Ativar
+    /// uma anterior deixaria o comando <c>pocket-relay</c> apontando para um binário sem
+    /// <c>upgrade</c> nem <c>rollback</c>.
     /// </summary>
-    public string MinimumManagedVersion { get; init; } = "0.3.0";
+    public string MinimumManagedVersion { get; init; } = "0.3.0-rc.1";
 }
 
 /// <summary>
