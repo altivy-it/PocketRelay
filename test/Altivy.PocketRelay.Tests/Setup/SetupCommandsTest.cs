@@ -233,6 +233,19 @@ public sealed class SetupCommandsTest : IDisposable
         Layout.CurrentVersion().ShouldBe("9.0.0");
     }
 
+    [Theory]
+    [InlineData("0.2.0", false)]
+    [InlineData("0.2.0-rc.1", false)]
+    [InlineData("0.3.0-rc.1", true)]
+    [InlineData("0.3.0", true)]
+    [InlineData("0.3.1", true)]
+    public void DefaultMinimumAcceptsTheFirstCandidateWithTheInstaller(string version, bool managed)
+    {
+        var minimum = new SetupContext(Layout, new SetupAnswers(new Dictionary<string, string>(), _sandbox.Output), _sandbox.Runner, _sandbox.Releases, TimeProvider.System, _sandbox.Error).MinimumManagedVersion;
+
+        UpgradeCommand.IsManaged(version, minimum).ShouldBe(managed);
+    }
+
     [Fact]
     public async Task UninstallKeepsConfigurationUnlessPurged()
     {

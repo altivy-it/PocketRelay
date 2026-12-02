@@ -54,9 +54,12 @@ internal static class UpgradeCommand
         return await SwitchAsync(context, current, target, cancellationToken);
     }
 
+    /// <summary>A versão tem os subcomandos de instalação (é a mínima ou mais nova, em ordem SemVer).</summary>
+    internal static bool IsManaged(string version, string minimum) => ProductVersion.Compare(version, minimum) >= 0;
+
     private static void EnsureManaged(SetupContext context, string version)
     {
-        if (ProductVersion.Compare(version, context.MinimumManagedVersion) < 0)
+        if (!IsManaged(version, context.MinimumManagedVersion))
         {
             throw new InvalidOperationException(
                 $"A versão {version} é anterior ao instalador ({context.MinimumManagedVersion}) e não tem upgrade nem rollback. "
