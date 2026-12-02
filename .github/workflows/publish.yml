@@ -64,9 +64,59 @@ jobs:
       legal-files: '["LICENSE", "THIRD-PARTY-NOTICES.md"]'
       smoke-script: "tools/scripts/Test-NativeAot.ps1"
 
+  # Instalação rápida (docs/instalacao.md): install.sh com a versão desta release entra no mesmo
+  # artifact dos pacotes AOT, no SHA256SUMS agregado e na atestação feita pelo job Assets.
+  installer:
+    name: Add install.sh to release assets
+    needs: native-aot
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout release source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ format('refs/tags/{0}', inputs.tag) }}
+          persist-credentials: false
+
+      - name: Download Native AOT release assets
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-assets
+          path: artifacts/release-assets
+
+      - name: Stamp install.sh and regenerate SHA256SUMS
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "::error::Versão inválida: $VERSION"; exit 1; }
+          target=artifacts/release-assets/install.sh
+          sed "s/__POCKETRELAY_VERSION__/${VERSION}/" tools/install/install.sh > "$target"
+          grep -q "RELEASE_VERSION=\"${VERSION}\"" "$target" || { echo "::error::install.sh sem a versão da release."; exit 1; }
+          chmod 0755 "$target"
+          bash -n "$target"
+          cd artifacts/release-assets
+          shopt -s nullglob
+          files=()
+          for file in *.zip *.tar.gz *.spdx.json SHA256SUMS-* install.sh; do files+=("$file"); done
+          mapfile -t files < <(printf '%s\n' "${files[@]}" | LC_ALL=C sort)
+          sha256sum -- "${files[@]}" > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: Upload release assets with installer
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-assets-installer
+          path: artifacts/release-assets/*
+          if-no-files-found: error
+          retention-days: 7
+
   assets:
     name: Assets
-    needs: native-aot
+    needs: installer
     uses: ./.github/workflows/gw-github-assets.yml
     permissions:
       contents: write
@@ -77,5 +127,5 @@ jobs:
       pull-requests: read
     with:
       tag: ${{ inputs.tag }}
-      artifact-name: release-assets
+      artifact-name: release-assets-installer
       republish: ${{ inputs.republish }}

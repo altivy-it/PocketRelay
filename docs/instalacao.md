@@ -31,7 +31,21 @@ O próprio executável traz um assistente que faz os passos 3 a 5 desta página,
 modo ausente, sem sudo:
 
 1. **Crie o canal** ([passo 1](#1-criar-o-canal)): o Workflow do Teams é o único passo manual.
-2. **Baixe, confira e rode o assistente** a partir do pacote extraído numa pasta temporária:
+2. **Baixe, confira e rode o `install.sh`** da release (quando ela traz o `install.sh` entre os
+   assets). Ele baixa o pacote da
+   arquitetura do servidor, confere o SHA-256 e, com o `gh` logado, a atestação, e abre o
+   assistente. Leia o script antes de rodar:
+
+   ```bash
+   curl -fsSLO https://github.com/altivy-it/PocketRelay/releases/latest/download/install.sh
+   curl -fsSLO https://github.com/altivy-it/PocketRelay/releases/latest/download/SHA256SUMS
+   sha256sum --check --ignore-missing SHA256SUMS     # install.sh: OK
+   less install.sh
+   bash install.sh                                   # --version X.Y.Z; -- --answers <arquivo>
+   ```
+
+   Cada release traz o seu `install.sh`, que instala exatamente aquela versão. Sem `curl`, ou numa
+   release sem o `install.sh`, faça à mão o que ele faz:
 
    ```bash
    V=$(gh release view -R altivy-it/PocketRelay --json tagName --jq .tagName | sed 's/^v//')
