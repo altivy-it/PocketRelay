@@ -149,6 +149,27 @@ public sealed class SetupCommandsTest : IDisposable
     }
 
     [Fact]
+    public async Task UpgradeRefreshesThePackageUnitButKeepsACustomOne()
+    {
+        _ = await RunAsync(["setup"], _sandbox.ServiceAnswers());
+        var newUnit = SetupTestPackage.Unit + "UMask=0022\n";
+        _ = _sandbox.Releases.Publish("9.0.0", unit: newUnit);
+
+        (await RunAsync(["upgrade"], null, InstalledLayout())).ShouldBe(0, _sandbox.Error.ToString());
+
+        (await File.ReadAllTextAsync(Layout.UnitFile)).ShouldBe(newUnit);
+        _sandbox.Output.ToString().ShouldContain("atualizada com a da versão 9.0.0");
+
+        const string custom = "[Service]\n# unidade do Ansible\n";
+        await File.WriteAllTextAsync(Layout.UnitFile, custom);
+        _ = _sandbox.Releases.Publish("9.1.0", unit: SetupTestPackage.Unit + "UMask=0002\n");
+        (await RunAsync(["upgrade"], null, InstalledLayout())).ShouldBe(0, _sandbox.Error.ToString());
+
+        (await File.ReadAllTextAsync(Layout.UnitFile)).ShouldBe(custom);
+        Layout.CurrentVersion().ShouldBe("9.1.0");
+    }
+
+    [Fact]
     public async Task UpgradeRefusesAPackageWithWrongChecksum()
     {
         _ = await RunAsync(["setup"], _sandbox.ServiceAnswers());
