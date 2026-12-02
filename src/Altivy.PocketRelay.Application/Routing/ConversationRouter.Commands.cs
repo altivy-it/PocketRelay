@@ -214,7 +214,8 @@ internal sealed partial class ConversationRouter
         await store.SaveAsync(session with { Owner = SessionOwner.Terminal, Status = SessionStatus.Stopped, UpdatedAt = Now }, cancellationToken);
         await ReplyAsync(
             input,
-            $"Sessão {session.ShortId} liberada para o terminal. No terminal: {agent.TerminalCommand(session)}\n"
+            // O comando vai numa linha própria: o id curto do Relay (/retomar) não é o id do agente.
+            $"Sessão {session.ShortId} liberada para o terminal. No terminal:\n{agent.TerminalCommand(session)}\n"
             + $"Para trazer de volta: /retomar {session.ShortId}",
             session.Id,
             cancellationToken);
