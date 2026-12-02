@@ -1,7 +1,56 @@
 # Uso
 
 Os comandos são os mesmos em qualquer canal de mensagens. Hoje o canal disponível é o
-[Microsoft Teams](canais/teams.md), onde eles são digitados no **cartão de composição**.
+[Microsoft Teams](canais/teams.md).
+
+## Onde digitar
+
+Todos os comandos com `/` do Pocket Relay (`/nova`, `/terminal`, `/retomar`, `/ausente`,
+`/presente`, `/status`...) vão no **cartão de composição**, no chat **Fluxos de trabalho** do
+Teams: o cartão fica sempre por último no chat, com um campo de texto, o botão **Enviar** e os
+atalhos **Sessões**, **Status**, **Parar**, **Terminal** e **Ajuda** (cada atalho equivale a
+digitar o comando). No terminal você só cola o comando `cl …` (ou `copilot --resume …`) que o
+Relay devolve e usa o `/exit` do próprio agente.
+
+Cartão de composição sumido do chat (apagado ou limpo) ou muito lá em cima:
+
+- com um cartão ainda visível, envie `/novo-cartao`;
+- sem nenhum, rode no servidor do Relay
+  `pocket-relay --novo-cartao --env-file ~/.config/relay/relay.env`: um cartão novo chega em
+  instantes ([canal Teams](canais/teams.md#cartão-de-composição-perdido)).
+
+## Duas formas de trabalhar
+
+| Como a sessão começou | O que vai para o canal | Ausente/presente |
+| --- | --- | --- |
+| **Pelo canal**, com `/nova <pasta> [agente]` | Tudo: conversa, respostas, pedidos de permissão (**Aprovar**/**Recusar**) e fim de cada turno | Não se aplica |
+| **No terminal** (`cl -d <pasta>`, `claude`, `claude --bg`) | Só com o modo **ausente**: pedidos de permissão viram cartões e o fim do turno e o "aguardando você" viram avisos | `/ausente` liga, `/presente` (padrão) desliga |
+
+**Sessão pelo canal** (para trabalhar pelo celular): envie `/nova api` (Claude Code) ou
+`/nova api copilot` (Copilot CLI) e escreva a tarefa no cartão de composição. Chegou ao
+computador? Passe para o terminal com `/terminal` e volte com `/retomar` (seções abaixo).
+
+**Sessão aberta no terminal** (você deixa uma tarefa rodando e sai): o modo é trocado **no
+canal**, no cartão de composição:
+
+- `/ausente` antes de sair: cada pedido de permissão das sessões do terminal vira um cartão
+  **Aprovar**/**Recusar**; `/presente` ao voltar: as permissões aparecem só no terminal.
+- **Troque antes de sair**: o hook consulta o modo na hora do pedido; um pedido feito enquanto
+  você estava presente fica esperando no terminal.
+- O modo vale para **todas** as sessões do terminal e continua depois de um reinício do Relay;
+  `/status` mostra o modo, e o cartão de composição avisa quando o ausente está ligado.
+- Nunca aprova sozinho: sem resposta no prazo (`RequestTimeToLive`, 15 min), o pedido volta
+  para o terminal.
+- Pelo canal você **responde** às permissões, mas não conversa com uma sessão aberta no
+  terminal (o Claude Code não aceita mensagens de fora): para conversar pelo celular, comece
+  com `/nova`.
+
+**A sessão precisa rodar no servidor do Relay.** Os hooks (`pocket-relay-hook`) ficam no
+`~/.claude/settings.json` do servidor; um Claude Code aberto na sua máquina local não chega ao
+canal, mesmo com `/ausente`. Abra as sessões no servidor com `cl -d <pasta>` (o alias faz o
+`ssh` e o `tmux`). O Claude Code lê os hooks só ao iniciar: uma sessão aberta antes de os hooks
+serem instalados precisa ser fechada e aberta de novo. Configuração dos hooks:
+[modo ausente](agentes/claude-code.md#sessões-abertas-no-terminal-modo-ausente).
 
 ## Comandos
 
@@ -77,7 +126,9 @@ cd /srv/projetos/minha-api
 claude --resume 0f1e2d3c-4b5a-4c6d-8e7f-90a1b2c3d4e5
 ```
 
-Nas sessões do Copilot CLI, o `/terminal` devolve `copilot --resume <id>` na pasta da sessão.
+Nas sessões do Copilot CLI, o `/terminal` devolve `cd <pasta> && copilot --resume <id>`, com o id
+da sessão do **Copilot** (um UUID). Não confunda com o id curto da última linha do aviso
+(`/retomar 3f2a91c0`): esse é do Relay e só vale no canal.
 
 **3. Volte para o celular.** No terminal, saia do agente com `/exit` (esse `/exit` é do
 Claude Code, digitado no terminal). Depois, no canal, envie `/retomar 3f2a91c0` no cartão de
@@ -85,10 +136,19 @@ composição: a conversa volta com o que você fez no terminal.
 
 | Comando | Onde digitar |
 | --- | --- |
-| `/nova`, `/terminal`, `/retomar`, `/status`, `/parar`… | Canal, no cartão de composição |
+| `/nova`, `/terminal`, `/retomar`, `/ausente`, `/presente`, `/status`, `/parar`… | Canal, no cartão de composição |
 | `cl -d <pasta> -r <id>` (ou `ssh` + `claude --resume <id>`) | Terminal do seu computador |
-| `/exit` | Terminal, dentro do Claude Code |
+| `cd <pasta> && copilot --resume <id>` | Terminal do servidor (`ssh <servidor>`) |
+| `/exit` | Terminal, dentro do agente |
 
 Uma sessão tem um dono por vez: enquanto estiver com o terminal, mensagens pelo canal são
 recusadas com a orientação de usar `/retomar`. Não rode `/retomar` com o agente ainda
 aberto no terminal: os dois escreveriam na mesma conversa ao mesmo tempo.
+
+## Na prática
+
+- **Vou trabalhar pelo celular:** `/nova <pasta>` no cartão de composição.
+- **Cheguei ao computador:** `/terminal` no canal e cole o `cl -d … -r …` no terminal.
+- **Vou sair do computador:** `/exit` no agente e `/retomar <id>` no canal (para continuar a
+  conversa pelo celular) ou, deixando uma sessão do terminal rodando, `/ausente` antes de sair e
+  `/presente` ao voltar.
