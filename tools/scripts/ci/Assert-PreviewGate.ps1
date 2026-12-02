@@ -33,6 +33,11 @@ Configuração do pipeline. Padrão: .github/ci-cd.json.
 .PARAMETER SummaryPath
 Arquivo de resumo do job (por exemplo $env:GITHUB_STEP_SUMMARY).
 
+.PARAMETER CiWaitSeconds
+Espera, em segundos, pelo CI da branch padrão no commit-base ainda em execução. O merge que
+abre ou atualiza o Release PR dispara os dois CIs juntos; sem espera, o gate falha antes do CI
+da branch padrão terminar. Padrão: 0 (não espera).
+
 .EXAMPLE
 ./tools/scripts/ci/Assert-PreviewGate.ps1 -HeadRef release-please--branches--main -HeadCommit $sha -Repository minha-org/app
 
@@ -54,6 +59,8 @@ param(
     [string] $DefaultBranch = 'main',
     [string] $ConfigPath = '.github/ci-cd.json',
     [string] $SummaryPath = '',
+    [ValidateRange(0, 3600)]
+    [int] $CiWaitSeconds = 0,
     [Alias('h')]
     [switch] $Help,
     [Parameter(ValueFromRemainingArguments)]
@@ -103,7 +110,7 @@ try {
     $pulls = @(Invoke-GhJson -Path "repos/$Repository/pulls?state=open&head=$($Repository.Split('/')[0]):$HeadRef&per_page=10" | Where-Object { $_ })
     if ($pulls.Count -ne 1 -or $pulls[0]['head']['sha'] -cne $HeadCommit) { throw 'Release PR mudou ou está ausente; reexecute o CI na cabeça atual.' }
     Assert-ReleaseDependencies -Repository $Repository -Commit $base -Body ([string]($pulls[0]['body'] ?? '')) -DefaultBranch $DefaultBranch
-    Assert-CurrentReleaseSource -Repository $Repository -Commit $base -DefaultBranch $DefaultBranch
+    Assert-CurrentReleaseSource -Repository $Repository -Commit $base -DefaultBranch $DefaultBranch -CiWaitSeconds $CiWaitSeconds
 
     $candidate = Find-ValidatedCandidate -Repository $Repository -Version $version -Environment $policy.Environment -Commit $base
     if ($null -ne $candidate) {

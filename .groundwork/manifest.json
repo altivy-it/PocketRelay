@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "toolVersion": "0.13.0",
-  "catalogVersion": "0.13.0",
+  "toolVersion": "0.13.1",
+  "catalogVersion": "0.13.1",
   "parameters": {
     "auto_deploy_environment": "",
     "commit_scopes": "domain,application,teams,agenthost,claude,acp,hooks,sqlite,host,identity,docs,tooling,deps,actions,repo",
@@ -166,7 +166,7 @@
     },
     ".github/workflows/gw-pr-hygiene.yml": {
       "component": "ci",
-      "sha256": "686d72ad3b2d5ef3656b8a829393480303af93a7bc58237d2e54627c42687e68"
+      "sha256": "a206ca5e02225cf3bcea77f7ac298d26426528f7f61eb1387d851f78cbd926b6"
     },
     ".github/workflows/gw-preview.yml": {
       "component": "release-preview",
@@ -218,7 +218,7 @@
     },
     "tools/scripts/ci/Assert-PreviewGate.ps1": {
       "component": "release-preview",
-      "sha256": "ab70d8fa51fc76c2b0d786028a3fe3d394abbbfac350b52452af931c353386f9"
+      "sha256": "ef274a0e7d9962b08978048a5e7ab1013a261cf2323358d5592507eaf9346933"
     },
     "tools/scripts/ci/Assert-ReleaseSource.ps1": {
       "component": "release",

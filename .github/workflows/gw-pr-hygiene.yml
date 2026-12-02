@@ -54,7 +54,8 @@ jobs:
     # Sem o componente release-preview, o script não existe e o job passa.
     if: ${{ github.event_name == 'pull_request' && startsWith(github.head_ref, 'release-please--branches--') }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    # Espera até 15 min pelo CI da branch padrão no commit-base (o merge dispara os dois CIs juntos).
+    timeout-minutes: 20
     permissions:
       contents: read
       pull-requests: read
@@ -79,6 +80,7 @@ jobs:
         run: >
           ./tools/scripts/ci/Assert-PreviewGate.ps1 -HeadRef $env:HEAD_REF -HeadCommit $env:HEAD_COMMIT
           -Repository $env:GITHUB_REPOSITORY -DefaultBranch $env:DEFAULT_BRANCH -SummaryPath $env:GITHUB_STEP_SUMMARY
+          -CiWaitSeconds 900
 
   managed-files:
     name: Managed files
