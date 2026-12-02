@@ -27,7 +27,7 @@ internal interface IPendingInteractionTracker
     bool IsPending(string key);
 }
 
-internal sealed partial class PendingInteractionTracker(IOptions<RelayOptions> options) : IPendingInteractionTracker
+internal sealed partial class PendingInteractionTracker : IPendingInteractionTracker
 {
     /// <summary>Interface exibida no cartao para pedidos do Agent Host.</summary>
     internal const string InterfaceName = "VS Code";
@@ -35,13 +35,48 @@ internal sealed partial class PendingInteractionTracker(IOptions<RelayOptions> o
     /// <summary>Agente exibido enquanto o harness do chat nao e identificado (fase 2).</summary>
     internal const string AgentName = "agent-host";
 
-    private readonly string _chatChannel = options.Value.AgentHost.ChatChannel;
+    private readonly string _chatChannel;
+    private readonly string _originSession;
+    private readonly string? _folder;
     private readonly object _sync = new();
-
-    public string SourceName { get; } = options.Value.AgentHostSource()?.Name ?? SourceOptions.DefaultAgentHostName;
     private readonly Dictionary<string, PendingInteraction> _pending = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _toolNames = new(StringComparer.Ordinal);
     private string? _currentTurnId;
+
+    /// <summary>Chat fixo de <c>AgentHost:ChatChannel</c>: a origem do pedido é o próprio chat.</summary>
+    public PendingInteractionTracker(IOptions<RelayOptions> options)
+        : this(
+            options.Value.AgentHostSource()?.Name ?? SourceOptions.DefaultAgentHostName,
+            options.Value.AgentHost.ChatChannel,
+            options.Value.AgentHost.ChatChannel,
+            folder: null)
+    {
+    }
+
+    /// <summary>Chat conduzido por uma sessão do Relay: a origem do pedido é a sessão.</summary>
+    /// <param name="sourceName">Agente configurado (vai em <see cref="InteractionOrigin.Source"/>).</param>
+    /// <param name="chatChannel">Chat observado (<c>ahp-chat:/...</c>).</param>
+    /// <param name="originSession">Valor de <see cref="InteractionOrigin.Session"/> dos pedidos.</param>
+    /// <param name="folder">Pasta de trabalho exibida no cartão, quando conhecida.</param>
+    internal PendingInteractionTracker(string sourceName, string chatChannel, string originSession, string? folder)
+    {
+        SourceName = sourceName;
+        _chatChannel = chatChannel;
+        _originSession = originSession;
+        _folder = folder;
+    }
+
+    public string SourceName { get; }
+
+    /// <summary>Turno em andamento no chat, quando houver.</summary>
+    public string? CurrentTurnId
+    {
+        get
+        {
+            lock (_sync)
+                return _currentTurnId;
+        }
+    }
 
     public IReadOnlyList<PendingInteraction> Reset(JsonElement chatState)
     {
@@ -115,7 +150,7 @@ internal sealed partial class PendingInteractionTracker(IOptions<RelayOptions> o
         if (interaction is null)
             return null;
 
-        interaction = interaction with { Origin = new InteractionOrigin(SourceName, AgentName, InterfaceName, _chatChannel) };
+        interaction = interaction with { Origin = new InteractionOrigin(SourceName, AgentName, InterfaceName, _originSession, _folder) };
         var isNew = !_pending.ContainsKey(interaction.Key);
         _pending[interaction.Key] = interaction;
         return isNew ? interaction : null;

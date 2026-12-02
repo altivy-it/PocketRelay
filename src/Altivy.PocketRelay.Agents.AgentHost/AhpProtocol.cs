@@ -27,6 +27,9 @@ internal static class AhpProtocol
     public const string TurnStarted = "chat/turnStarted";
     public const string TurnComplete = "chat/turnComplete";
     public const string TurnCancelled = "chat/turnCancelled";
+    public const string ChatError = "chat/error";
+    public const string ResponsePart = "chat/responsePart";
+    public const string Delta = "chat/delta";
 
     public const string PendingConfirmationStatus = "pending-confirmation";
 }
@@ -66,6 +69,22 @@ internal static class AhpActionFactory
 
         return action;
     }
+
+    /// <summary>Início de turno pelo cliente, no formato aceito pelo Agent Host 1.146.0 e 1.148.0 (S5-01).</summary>
+    public static JsonObject TurnStarted(string turnId, string text, DateTimeOffset startedAt) => new()
+    {
+        ["type"] = AhpProtocol.TurnStarted,
+        ["turnId"] = turnId,
+        ["startedAt"] = startedAt.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
+        ["message"] = new JsonObject { ["text"] = text, ["origin"] = new JsonObject { ["kind"] = "user" } },
+    };
+
+    /// <summary>Interrompe o turno em andamento.</summary>
+    public static JsonObject TurnCancelled(string turnId) => new()
+    {
+        ["type"] = AhpProtocol.TurnCancelled,
+        ["turnId"] = turnId,
+    };
 
     public static JsonObject Initialize(string clientId, string clientVersion) => new()
     {

@@ -22,7 +22,8 @@ internal sealed partial class AgentHostWorker(
     ILogger<AgentHostWorker> logger) : BackgroundService
 {
     private readonly AgentHostOptions _options = options.Value.AgentHost;
-    private readonly bool _enabled = options.Value.AgentHostSource() is not null;
+    // Só o chat fixo usa este worker; os chats de /conectar têm conexão própria (AgentHostChat).
+    private readonly bool _enabled = options.Value.AgentHostSource() is not null && options.Value.AgentHost.ChatChannel.Length > 0;
     private readonly ILogger<AgentHostWorker> _logger = logger;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -102,6 +103,6 @@ internal sealed partial class AgentHostWorker(
     [LoggerMessage(EventId = 2003, Level = LogLevel.Warning, Message = "Conexao com o Agent Host encerrada ({Reason}); nova tentativa em breve.")]
     private partial void LogDisconnected(string reason);
 
-    [LoggerMessage(EventId = 2004, Level = LogLevel.Information, Message = "Nenhuma fonte agent-host habilitada; o Agent Host nao sera contatado.")]
+    [LoggerMessage(EventId = 2004, Level = LogLevel.Information, Message = "Sem chat fixo do Agent Host (agente agent-host ou AgentHost:ChatChannel ausente).")]
     private partial void LogDisabled();
 }

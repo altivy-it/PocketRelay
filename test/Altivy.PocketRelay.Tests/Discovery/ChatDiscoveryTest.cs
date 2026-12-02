@@ -75,6 +75,15 @@ public sealed class ChatDiscoveryTest
         _connection.Verify(connection => connection.ConnectAsync(new Uri(TestData.Options().AgentHost.Endpoint), "token", It.IsAny<CancellationToken>()));
     }
 
+    [Theory]
+    [InlineData("""{"workingDirectories":["file:///home/usuario/projetos/relay-homolog"]}""", "/home/usuario/projetos/relay-homolog")]
+    [InlineData("""{"workingDirectories":["file:///home/usuario/meu%20projeto","file:///outra"]}""", "/home/usuario/meu projeto")]
+    [InlineData("""{"workingDirectories":["vscode-remote://x/y"]}""", null)]
+    [InlineData("""{"workingDirectories":[]}""", null)]
+    [InlineData("""{}""", null)]
+    public void ReadsFirstLocalWorkingDirectory(string state, string? expected) =>
+        ChatDiscovery.ReadWorkingDirectory(TestData.Json(state)).ShouldBe(expected);
+
     [Fact]
     public async Task HonorsSessionLimit()
     {

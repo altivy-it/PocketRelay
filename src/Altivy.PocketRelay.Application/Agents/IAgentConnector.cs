@@ -56,7 +56,38 @@ internal interface IInteractionSource : IAgentConnector
 /// <param name="SessionId">Sessao do Relay (<see cref="AgentSession.Id"/>) usada nos eventos publicados.</param>
 /// <param name="Folder">Pasta de trabalho no host.</param>
 /// <param name="Resume">Id da conversa no agente a retomar (ex.: <c>--resume</c>), ou <see langword="null"/> para nova.</param>
-internal sealed record StartSessionRequest(string SessionId, string Folder, string? Resume = null);
+/// <param name="MirrorAll">Espelhamento inicial (<see cref="AgentSession.MirrorAll"/>), usado por <see cref="IAttachableAgent"/>.</param>
+internal sealed record StartSessionRequest(string SessionId, string Folder, string? Resume = null, bool MirrorAll = false);
+
+/// <summary>Conversa existente num agente que o Relay pode conduzir (ex.: chat do VS Code).</summary>
+/// <param name="Id">Id completo da conversa no agente (vai em <see cref="AgentSession.AgentSessionId"/>).</param>
+/// <param name="Title">Título exibido no canal.</param>
+/// <param name="Folder">Pasta de trabalho da conversa, quando informada pelo agente.</param>
+internal sealed record AgentConversation(string Id, string Title, string? Folder)
+{
+    /// <summary>Id curto exibido no canal: os 8 primeiros caracteres depois do último <c>/</c>.</summary>
+    public string ShortId
+    {
+        get
+        {
+            var local = Id[(Id.LastIndexOf('/') + 1)..];
+            return local.Length > AgentSession.ShortIdLength ? local[..AgentSession.ShortIdLength] : local;
+        }
+    }
+}
+
+/// <summary>
+/// Agente que não cria conversas: o Relay se conecta a uma conversa que já existe nele (por
+/// <see cref="StartSessionRequest.Resume"/>), que também continua sendo usada fora do Relay.
+/// </summary>
+internal interface IAttachableAgent : IConversationalAgent
+{
+    /// <summary>Conversas existentes, mais recentes primeiro.</summary>
+    Task<IReadOnlyList<AgentConversation>> ListConversationsAsync(CancellationToken cancellationToken);
+
+    /// <summary>Troca o espelhamento da sessão em andamento (turnos do canal ou todos).</summary>
+    void SetMirror(AgentSession session, bool mirrorAll);
+}
 
 /// <summary>
 /// Agente que o Relay conduz como uma sessao remota: mensagens livres de entrada e eventos de conversa

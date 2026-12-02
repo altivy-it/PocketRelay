@@ -16,12 +16,12 @@ namespace Altivy.PocketRelay.Persistence.Sqlite;
 /// </summary>
 internal sealed partial class SqliteSessionStore(IOptions<RelayOptions> options) : ISessionStore, IChannelStateStore, IIdentityStore, IDisposable
 {
-    internal const int SchemaVersion = 3;
+    internal const int SchemaVersion = 4;
 
     private const UnixFileMode PrivateDirectory = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
     private const UnixFileMode PrivateFile = UnixFileMode.UserRead | UnixFileMode.UserWrite;
 
-    private const string Columns = "id, agent, folder, owner, status, agent_session_id, created_at, updated_at";
+    private const string Columns = "id, agent, folder, owner, status, agent_session_id, created_at, updated_at, mirror_all";
 
     private readonly string _path = options.Value.Persistence.ResolveDatabaseFile();
     private readonly SemaphoreSlim _schemaGate = new(1, 1);
@@ -37,10 +37,10 @@ internal sealed partial class SqliteSessionStore(IOptions<RelayOptions> options)
         await using var command = connection.CreateCommand();
         command.CommandText = $"""
             INSERT INTO sessions ({Columns})
-            VALUES ($id, $agent, $folder, $owner, $status, $agentSessionId, $createdAt, $updatedAt)
+            VALUES ($id, $agent, $folder, $owner, $status, $agentSessionId, $createdAt, $updatedAt, $mirrorAll)
             ON CONFLICT(id) DO UPDATE SET
               agent = excluded.agent, folder = excluded.folder, owner = excluded.owner, status = excluded.status,
-              agent_session_id = excluded.agent_session_id, updated_at = excluded.updated_at
+              agent_session_id = excluded.agent_session_id, updated_at = excluded.updated_at, mirror_all = excluded.mirror_all
             """;
         _ = command.Parameters.AddWithValue("$id", session.Id);
         _ = command.Parameters.AddWithValue("$agent", session.Agent);
@@ -50,6 +50,7 @@ internal sealed partial class SqliteSessionStore(IOptions<RelayOptions> options)
         _ = command.Parameters.AddWithValue("$agentSessionId", (object?)session.AgentSessionId ?? DBNull.Value);
         _ = command.Parameters.AddWithValue("$createdAt", Format(session.CreatedAt));
         _ = command.Parameters.AddWithValue("$updatedAt", Format(session.UpdatedAt));
+        _ = command.Parameters.AddWithValue("$mirrorAll", session.MirrorAll ? 1 : 0);
         _ = await command.ExecuteNonQueryAsync(cancellationToken);
     }
 
@@ -332,6 +333,25 @@ internal sealed partial class SqliteSessionStore(IOptions<RelayOptions> options)
                 _ = await upgrade.ExecuteNonQueryAsync(cancellationToken);
             }
 
+            if (current < 4)
+            {
+                // A coluna pode já existir: um banco v4 rebaixado para v3 (o SQLite 3.34 não tem DROP COLUMN)
+                // continua legível pela versão anterior, que ignora a coluna.
+                await using var probe = connection.CreateCommand();
+                probe.CommandText = "SELECT COUNT(*) FROM pragma_table_info('sessions') WHERE name = 'mirror_all'";
+                var exists = Convert.ToInt32(await probe.ExecuteScalarAsync(cancellationToken), CultureInfo.InvariantCulture) > 0;
+                if (!exists)
+                {
+                    await using var column = connection.CreateCommand();
+                    column.CommandText = "ALTER TABLE sessions ADD COLUMN mirror_all INTEGER NOT NULL DEFAULT 0";
+                    _ = await column.ExecuteNonQueryAsync(cancellationToken);
+                }
+
+                await using var upgrade = connection.CreateCommand();
+                upgrade.CommandText = "PRAGMA user_version = 4";
+                _ = await upgrade.ExecuteNonQueryAsync(cancellationToken);
+            }
+
             _schemaReady = true;
         }
         finally
@@ -354,7 +374,10 @@ internal sealed partial class SqliteSessionStore(IOptions<RelayOptions> options)
                 (SessionStatus)reader.GetInt32(4),
                 await reader.IsDBNullAsync(5, cancellationToken) ? null : reader.GetString(5),
                 Parse(reader.GetString(6)),
-                Parse(reader.GetString(7))));
+                Parse(reader.GetString(7)))
+            {
+                MirrorAll = reader.GetInt32(8) != 0,
+            });
         }
 
         return sessions;

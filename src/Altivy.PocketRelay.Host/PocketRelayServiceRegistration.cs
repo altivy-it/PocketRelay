@@ -1,6 +1,7 @@
 using System.Net;
 using Altivy.PocketRelay.Agents.Acp;
 using Altivy.PocketRelay.Agents.AgentHost;
+using Altivy.PocketRelay.Agents.AgentHost.Chats;
 using Altivy.PocketRelay.Agents.AgentHost.Discovery;
 using Altivy.PocketRelay.Agents.ClaudeCode;
 using Altivy.PocketRelay.Agents.Hooks;
@@ -106,10 +107,11 @@ internal static class PocketRelayServiceRegistration
         _ = services.AddSingleton<IChannelInputQueue, ChannelInputQueue>();
         _ = services.AddHostedService<ConversationRouter>();
         _ = services.AddHostedService<AgentHostWorker>();
+        _ = services.AddHostedService<AgentHostChatRecovery>();
         return services;
     }
 
-    /// <summary>Conectores de agente: Agent Host (fonte unica) e um conector por fonte <c>claude-code</c>.</summary>
+    /// <summary>Conectores de agente: Agent Host (chat fixo e chats conectados) e um conector por fonte <c>claude-code</c> e <c>acp</c>.</summary>
     private static IServiceCollection AddAgents(this IServiceCollection services)
     {
         _ = services.AddSingleton<IAhpConnectionFactory, AhpConnectionFactory>();
@@ -117,7 +119,7 @@ internal static class PocketRelayServiceRegistration
         _ = services.AddSingleton<IAgentHostSession, AgentHostSession>();
         _ = services.AddSingleton<IPendingInteractionTracker, PendingInteractionTracker>();
         _ = services.AddSingleton<AgentHostSource>();
-        _ = services.AddSingleton<IAgentConnector>(provider => provider.GetRequiredService<AgentHostSource>());
+        _ = services.AddSingleton<AgentHostConnector>();
         _ = services.AddSingleton<IAgentProcessFactory, AgentProcessFactory>();
         _ = services.AddSingleton<ClaudeCodeConnectors>();
         _ = services.AddSingleton<AcpConnectors>();
@@ -125,6 +127,9 @@ internal static class PocketRelayServiceRegistration
         _ = services.AddHostedService<HookSocketServer>();
         return services.AddSingleton<IAgentCatalog>(provider => new AgentCatalog(
             provider.GetServices<IAgentConnector>()
+                .Concat(provider.GetRequiredService<IOptions<RelayOptions>>().Value.AgentHostSource() is null
+                    ? []
+                    : [provider.GetRequiredService<AgentHostConnector>()])
                 .Concat(provider.GetRequiredService<ClaudeCodeConnectors>().All)
                 .Concat(provider.GetRequiredService<AcpConnectors>().All)
                 .Concat(provider.GetRequiredService<TerminalHookSources>().Source is { } hooks ? [hooks] : [])));

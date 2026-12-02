@@ -114,9 +114,11 @@ internal sealed partial class RelayOptionsValidator : IValidateOptions<RelayOpti
         if (string.IsNullOrWhiteSpace(agentHost.TokenFile))
             failures.Add("AgentHost:TokenFile e obrigatorio.");
 
-        if (!agentHost.ChatChannel.StartsWith(ChatChannelPrefix, StringComparison.Ordinal)
-            || agentHost.ChatChannel.Length == ChatChannelPrefix.Length)
-            failures.Add("AgentHost:ChatChannel deve referenciar o chat existente (ahp-chat:/<id>).");
+        // Opcional: sem ele, os chats são escolhidos pelo canal (/chats e /conectar).
+        if (agentHost.ChatChannel.Length > 0
+            && (!agentHost.ChatChannel.StartsWith(ChatChannelPrefix, StringComparison.Ordinal)
+                || agentHost.ChatChannel.Length == ChatChannelPrefix.Length))
+            failures.Add("AgentHost:ChatChannel, quando informado, deve referenciar o chat existente (ahp-chat:/<id>).");
 
         if (agentHost.EchoTimeout <= TimeSpan.Zero || agentHost.ReconnectDelay <= TimeSpan.Zero)
             failures.Add("AgentHost:EchoTimeout e AgentHost:ReconnectDelay devem ser positivos.");

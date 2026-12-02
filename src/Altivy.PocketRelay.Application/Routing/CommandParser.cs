@@ -20,6 +20,9 @@ internal enum CommandKind
     Identities = 13,
     Forget = 14,
     NewCard = 15,
+    Chats = 16,
+    Attach = 17,
+    Mirror = 18,
 }
 
 /// <summary>Comando do Relay digitado no canal.</summary>
@@ -66,6 +69,11 @@ internal static class CommandParser
         ["/novo-cartao"] = CommandKind.NewCard,
         ["/novo-cartão"] = CommandKind.NewCard,
         ["/new-card"] = CommandKind.NewCard,
+        ["/chats"] = CommandKind.Chats,
+        ["/conectar"] = CommandKind.Attach,
+        ["/attach"] = CommandKind.Attach,
+        ["/espelho"] = CommandKind.Mirror,
+        ["/mirror"] = CommandKind.Mirror,
     };
 
     /// <summary>Comando reconhecido, ou <see langword="null"/> quando o texto e uma mensagem ao agente.</summary>

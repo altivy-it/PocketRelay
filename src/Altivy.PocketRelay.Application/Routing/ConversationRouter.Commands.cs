@@ -11,6 +11,9 @@ internal sealed partial class ConversationRouter
     internal const string HelpText = """
         Comandos do Pocket Relay:
         /nova <pasta> [agente]  cria uma sessão (pasta relativa parte da primeira pasta permitida)
+        /chats [agente]         lista os chats do VS Code nas pastas permitidas
+        /conectar <chat> [agente] [teams|tudo]  conduz um chat existente do VS Code pelo canal
+        /espelho [teams|tudo]   mostra no canal só os turnos enviados daqui (teams) ou todos (tudo)
         /sessoes                lista as sessões (* = ativa nesta conversa)
         /usar <id>              escolhe a sessão ativa desta conversa
         /status                 mostra a sessão ativa
@@ -46,6 +49,9 @@ internal sealed partial class ConversationRouter
         CommandKind.Forget => ForgetAsync(command, input, cancellationToken),
         // O comando chega pelo próprio cartão de composição, que fica respondido; o próximo é
         // publicado no fim da conversa. Sem cartão visível, use --novo-cartao no host.
+        CommandKind.Chats => ListChatsAsync(command, input, cancellationToken),
+        CommandKind.Attach => AttachAsync(command, input, cancellationToken),
+        CommandKind.Mirror => MirrorAsync(command, input, cancellationToken),
         CommandKind.NewCard => ReplyAsync(input, "Um cartão de composição novo chega em instantes no fim da conversa; o anterior deixa de valer.", string.Empty, cancellationToken),
         _ => ReplyAsync(input, $"Comando desconhecido: {command.Name}. Use /ajuda.", string.Empty, cancellationToken),
     };
@@ -72,6 +78,12 @@ internal sealed partial class ConversationRouter
                 ? "Nenhum agente conversacional habilitado."
                 : $"Agente '{requested}' não encontrado ou sem suporte a conversa.";
             await ReplyAsync(input, reason, string.Empty, cancellationToken);
+            return;
+        }
+
+        if (agent is IAttachableAgent)
+        {
+            await ReplyAsync(input, $"O agente '{agent.Name}' conduz chats que já existem: use /chats {agent.Name} e /conectar <chat>.", string.Empty, cancellationToken);
             return;
         }
 
@@ -272,7 +284,7 @@ internal sealed partial class ConversationRouter
     {
         try
         {
-            var agentSessionId = await agent.StartAsync(new StartSessionRequest(session.Id, session.Folder, resume), cancellationToken);
+            var agentSessionId = await agent.StartAsync(new StartSessionRequest(session.Id, session.Folder, resume, session.MirrorAll), cancellationToken);
             var started = session with
             {
                 Owner = SessionOwner.Relay,
@@ -324,7 +336,8 @@ internal sealed partial class ConversationRouter
         if (name.Length > 0)
             return agents.TryGet<IConversationalAgent>(name, out var named) ? named : null;
 
-        return agents.All.OfType<IConversationalAgent>().FirstOrDefault();
+        // O padrão cria conversas novas; agentes que só se conectam a conversas existentes ficam de fora.
+        return agents.All.OfType<IConversationalAgent>().FirstOrDefault(agent => agent is not IAttachableAgent);
     }
 
     /// <summary>Pasta absoluta existente dentro de uma das pastas permitidas, ou <see langword="null"/>.</summary>
@@ -372,7 +385,8 @@ internal sealed partial class ConversationRouter
     private static string Describe(AgentSession session)
     {
         var owner = session.Owner == SessionOwner.Terminal ? "terminal" : "relay";
-        return $"{session.ShortId} {session.Agent} {session.Status} ({owner}) {session.Folder}";
+        var mirror = session.MirrorAll ? " [espelho: tudo]" : string.Empty;
+        return $"{session.ShortId} {session.Agent} {session.Status} ({owner}) {session.Folder}{mirror}";
     }
 
 }

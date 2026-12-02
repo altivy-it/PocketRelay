@@ -19,6 +19,7 @@
         <!-- Mensagens reais do Claude Code 2.1.332 (stream-json), sanitizadas. -->
         <None Include="ClaudeCode/Fixtures/*.jsonl" CopyToOutputDirectory="PreserveNewest" />
         <None Include="Acp/Fixtures/*.jsonl" CopyToOutputDirectory="PreserveNewest" />
+        <None Include="AgentHost/Fixtures/*.jsonl" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
 
     <ItemGroup>

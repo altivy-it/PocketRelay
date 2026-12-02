@@ -230,6 +230,30 @@ As fases 0 e 1 (diagnósticos, Teams Workflow e conector do Agent Host) foram co
     com o arquivo criado no terminal. Achado: o `copilot --resume` usa o id da sessão ACP, não
     o id curto do Relay; o aviso do `/terminal` passou a trazer o comando em linha própria.
 
+- [x] S5-05 Conversa pelo canal com chats existentes do VS Code (`agent-host` conversacional).
+  - 2026-12-02: decisões do usuário: o chat é escolhido pelo canal, só entre chats cujas pastas
+    estão em `Sessions:AllowedRoots`; o espelho é por sessão, `teams` por padrão (só turnos
+    enviados pelo canal) ou `tudo` (também os do VS Code), e pode ser trocado entre uma interação
+    e outra. Implementado: `/chats`, `/conectar <chat> [agente] [teams|tudo]` e
+    `/espelho [teams|tudo]`; `IAttachableAgent` no núcleo; `AgentHostConnector` com um
+    `AgentHostChat` por sessão (conexão AHP e `clientId` próprios, reconexão, retomada após
+    reinício) e `AhpChatTranslator` (texto por bloco, ferramentas, fim de turno, erro e
+    cancelamento; turno do Relay reconhecido pelo eco do `clientId`); `/parar` envia
+    `chat/turnCancelled`; `AgentHost:ChatChannel` passa a ser opcional (chat fixo só para
+    aprovações); `sessions.mirror_all` no SQLite (esquema v4). Contrato gravado de um turno real
+    do Agent Host 1.148.0 (`chat/turnStarted` com eco, `toolCallStart/Ready/Complete`,
+    `responsePart` + `delta`, `turnComplete`) em fixture.
+  - 2026-12-02, homologado no `servidor-dev` com o Teams real (build do branch, banco copiado;
+    VS Code 1.148.0), chat do `relay-homolog` em aprovação `default`: `/chats` listou só os chats
+    das pastas permitidas; `/conectar 87146aaa` criou a sessão `f5909d29`; "Crie o arquivo
+    s05-05.txt com o texto ok" enviado pelo Teams virou turno no chat do VS Code, a permissão de
+    shell foi aprovada pelo Teams (`fonte vscode ... Accepted`) e o arquivo foi criado; com
+    `/espelho tudo`, a pergunta feita no VS Code chegou ao Teams como "💬 Mensagem no VS Code"
+    seguida da resposta ("Turno concluído · 3.1 s"); `/espelho teams` gravou o modo e a mensagem
+    seguinte do VS Code ficou só no VS Code. O Agent Host fechou a conexão várias vezes e o Relay
+    reconectou sem perder a aprovação. Ajuste da homologação: turno espelhado não publica mais o
+    cartão de estado ("Busy"), só o aviso da mensagem.
+
 ## Fase 6: Codex
 
 - [ ] S6-01 Instalar e fixar Codex CLI; decidir D5 (app-server ou ACP).

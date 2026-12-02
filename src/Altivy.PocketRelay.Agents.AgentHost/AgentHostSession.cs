@@ -29,14 +29,28 @@ internal interface IAgentHostSession
     Task<DispatchStatus> DispatchAsync(JsonObject action, CancellationToken cancellationToken);
 }
 
-internal sealed class AgentHostSession(
-    IOptions<RelayOptions> options,
-    TimeProvider timeProvider) : IAgentHostSession
+internal sealed class AgentHostSession : IAgentHostSession
 {
-    private readonly AgentHostOptions _options = options.Value.AgentHost;
+    private readonly string _chatChannel;
+    private readonly TimeSpan _echoTimeout;
+    private readonly TimeProvider _timeProvider;
     private readonly ConcurrentDictionary<long, TaskCompletionSource<DispatchStatus>> _echoWaiters = new();
     private TaskCompletionSource<IAhpConnection> _attached = NewAttachment();
     private long _clientSeq;
+
+    /// <summary>Chat fixo de <c>AgentHost:ChatChannel</c>.</summary>
+    public AgentHostSession(IOptions<RelayOptions> options, TimeProvider timeProvider)
+        : this(options.Value.AgentHost.ChatChannel, options.Value.AgentHost.EchoTimeout, timeProvider)
+    {
+    }
+
+    /// <summary>Chat informado, com a sua própria identidade de cliente.</summary>
+    internal AgentHostSession(string chatChannel, TimeSpan echoTimeout, TimeProvider timeProvider)
+    {
+        _chatChannel = chatChannel;
+        _echoTimeout = echoTimeout;
+        _timeProvider = timeProvider;
+    }
 
     public string ClientId { get; } = Guid.NewGuid().ToString();
 
@@ -74,7 +88,7 @@ internal sealed class AgentHostSession(
         IAhpConnection connection;
         try
         {
-            connection = await _attached.Task.WaitAsync(_options.EchoTimeout, timeProvider, cancellationToken);
+            connection = await _attached.Task.WaitAsync(_echoTimeout, _timeProvider, cancellationToken);
         }
         catch (TimeoutException)
         {
@@ -88,10 +102,10 @@ internal sealed class AgentHostSession(
         {
             await connection.NotifyAsync(
                 AhpProtocol.DispatchActionMethod,
-                AhpActionFactory.Dispatch(_options.ChatChannel, seq, action),
+                AhpActionFactory.Dispatch(_chatChannel, seq, action),
                 cancellationToken);
 
-            return await waiter.Task.WaitAsync(_options.EchoTimeout, timeProvider, cancellationToken);
+            return await waiter.Task.WaitAsync(_echoTimeout, _timeProvider, cancellationToken);
         }
         catch (Exception exception) when (exception is TimeoutException or WebSocketException or AhpConnectionClosedException or ObjectDisposedException)
         {
