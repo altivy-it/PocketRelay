@@ -15,7 +15,9 @@ Environment=DOTNET_CLI_TELEMETRY_OPTOUT=1
 # Proxy opcional (HTTPS_PROXY, HTTP_PROXY, NO_PROXY), no mesmo formato CHAVE=valor.
 EnvironmentFile=-%h/.config/relay/proxy.env
 EnvironmentFile=%h/.config/relay/relay.env
-UMask=0077
+# umask padrao: os arquivos que os agentes criam nos projetos ficam como no terminal. O Relay
+# cria os proprios arquivos (banco, socket dos hooks, secrets do setup) com 0600 explicitamente.
+UMask=0022
 ExecStart=%h/.local/lib/pocketrelay/current/Altivy.PocketRelay.Host
 # SIGTERM so para o Relay, que encerra os processos do Claude Code e grava as conversas.
 KillMode=mixed

@@ -72,11 +72,16 @@ internal static class UpgradeCommand
     {
         context.Installer.Activate(to);
         await context.Output.WriteLineAsync($"Versão ativa: {to}.");
+        var (fromDirectory, toDirectory) = (context.Layout.VersionDirectory(from), context.Layout.VersionDirectory(to));
+        if (await context.Service.RefreshUnitAsync(fromDirectory, toDirectory, cancellationToken))
+            await context.Output.WriteLineAsync($"Unidade {InstallLayout.UnitName} atualizada com a da versão {to}.");
+
         if (await RestartAsync(context, to, cancellationToken))
             return 0;
 
         await context.Error.WriteLineAsync($"O Relay {to} não iniciou; voltando para {from}.");
         context.Installer.Activate(from);
+        _ = await context.Service.RefreshUnitAsync(toDirectory, fromDirectory, cancellationToken);
         if (!await RestartAsync(context, from, cancellationToken))
             await context.Error.WriteLineAsync($"A versão {from} também não iniciou. Rode: pocket-relay doctor");
 
