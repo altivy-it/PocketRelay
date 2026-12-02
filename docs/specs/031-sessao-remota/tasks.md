@@ -166,6 +166,45 @@ As fases 0 e 1 (diagnósticos, Teams Workflow e conector do Agent Host) foram co
     rodapé; aviso da decisão (Aprovado/Recusado/expirado); pasta pelo caminho real (link para
     fora das pastas permitidas é recusado); textos acentuados; notas do CLI para o modelo
     removidas dos resultados.
+- [ ] S3-10 Conversa pelo canal com sessões abertas no terminal, sem `/exit` (channels do
+  Claude Code).
+  - 2026-12-02: proposta do usuário: manter a sessão no terminal e conversar também pelo canal,
+    sem a passagem `/exit` + `/retomar`, que reabre a conversa inteira (um único turno levou
+    58 s e custou US$ 19,86 na sessão `7e071a93`). O dono único continua: não há um segundo
+    processo na mesma conversa; o Relay entrega a mensagem ao processo que já está no terminal.
+  - Caminho proposto: [channels](https://code.claude.com/docs/en/channels-reference.md) do
+    Claude Code. Um servidor MCP local (stdio, distribuído ao lado do `pocket-relay-hook`) com a
+    capacidade `experimental['claude/channel']` fala com o Relay pelo socket dos hooks: a mensagem
+    do canal vira `notifications/claude/channel` (`content`, `meta` com o id curto e o
+    remetente), a ferramenta `reply` devolve a resposta e, com `claude/channel/permission`, os
+    pedidos de permissão também vão ao canal (vale a primeira resposta, do terminal ou do canal).
+    No canal, `/conectar <id>` passa a aceitar sessões do terminal, como o S5-05 faz com os chats
+    do VS Code.
+  - Restrições verificadas em 2026-12-02 (Claude Code 2.1.332, login claude.ai): o recurso está
+    em research preview e o contrato pode mudar; `--channels` e
+    `--dangerously-load-development-channels` não aparecem no `--help` (esperado no preview); um
+    servidor próprio só carrega com a flag de desenvolvimento, que pede confirmação ao abrir a
+    sessão; só sessões interativas (não vale para `-p`, SDK nem `--bg`); em conta de organização
+    (Team/Enterprise) o Owner precisa ligar Channels (`channelsEnabled`), e isso ainda não foi
+    conferido; eventos enviados com a sessão fechada se perdem.
+  - 2026-12-02, decisão do usuário: o produto não pode depender de um Owner ligar channels.
+    Channels é o padrão; quando a sessão abre e o Relay percebe que o canal não foi registrado
+    (organização bloqueada, flag ausente, versão sem suporte), a sessão segue no fluxo atual, sem
+    erro: um dono por vez com `/exit` + `/retomar`, e aprovações pelo modo ausente (S3-07). O canal
+    informa qual modo vale para a sessão (`/status` e aviso ao conectar). `tmux send-keys` fica
+    fora do escopo.
+  - Primeiro passo (prova): no `servidor-dev`, servidor mínimo no `.mcp.json` e
+    `cl -d relay-homolog -- --dangerously-load-development-channels server:pocket-relay`;
+    empurrar uma mensagem e confirmar que vira turno. Na mesma prova, descobrir como o servidor
+    sabe que o canal foi registrado (a documentação diz que eventos sem registro são descartados
+    em silêncio, sem confirmação). Candidatos, nesta ordem: capacidades que o Claude Code anuncia
+    no `initialize` do MCP; o hook `SessionStart` informando as flags da sessão; um evento de
+    verificação logo na abertura. Repetir a prova com channels bloqueado para conferir o recuo
+    para o fluxo atual.
+  - Aceite: a mensagem do Teams vira turno na sessão do terminal; a resposta e o fim do turno
+    voltam ao Teams; a aprovação vale pelo canal ou pelo terminal; o terminal continua usável; sem
+    a sessão aberta, o canal avisa em vez de perder a mensagem; com channels bloqueado, a sessão
+    cai no fluxo atual e o canal avisa o motivo e o que usar (`/ausente`, `/exit` + `/retomar`).
 
 ## Fase 4: Mais canais
 
