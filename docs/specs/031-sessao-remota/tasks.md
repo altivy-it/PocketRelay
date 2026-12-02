@@ -201,6 +201,27 @@ As fases 0 e 1 (diagnósticos, Teams Workflow e conector do Agent Host) foram co
     no `initialize` do MCP; o hook `SessionStart` informando as flags da sessão; um evento de
     verificação logo na abertura. Repetir a prova com channels bloqueado para conferir o recuo
     para o fluxo atual.
+  - 2026-12-02, prova no `tux-lab` (Claude Code 2.1.332, conta **Claude Enterprise**), com um
+    servidor MCP mínimo de channel (stdio, sem SDK, `experimental['claude/channel']` e
+    `claude/channel/permission`, ferramenta `reply`):
+    - O Claude Code abre normalmente, mas avisa "`--dangerously-load-development-channels`
+      blocked by org policy · Inbound messages will be silently dropped · Have an administrator
+      set `channelsEnabled: true`". O servidor continua carregado como MCP comum
+      (`server/discover`, `initialize`, `tools/list` com a `reply`). Um evento
+      `notifications/claude/channel` foi descartado em silêncio: nenhum turno, nenhuma chamada à
+      `reply`. Nesta organização channels está bloqueado, e a S3-10 cai sempre no recuo até um
+      Owner liberar.
+    - `server:<nome>` só procura servidores do `.mcp.json` da pasta; com `--mcp-config` o Claude
+      Code avisa "no MCP server configured with that name".
+    - Detecção: o `initialize` é igual com e sem bloqueio (nenhuma capacidade de channel do
+      cliente), e o hook `SessionStart` não traz o estado. O que dá para ler sem abrir sessão:
+      `claude auth status` (`subscriptionType`: `enterprise` nesta conta) e as configurações
+      gerenciadas em vigor (`/etc/claude-code/managed-settings.json` e `managed-settings.d/`,
+      mais o cache da organização em `~/.claude/remote-settings.json`, aqui `{}`). Regra
+      proposta: em conta Team/Enterprise, channels só quando `channelsEnabled` for `true` nessas
+      configurações; em conta pessoal, channels com a flag de desenvolvimento. Na dúvida, recuo,
+      porque o evento perdido não dá erro. O formato do cache da organização não está
+      documentado; conferir a regra quando houver uma conta com channels liberado.
   - Aceite: a mensagem do Teams vira turno na sessão do terminal; a resposta e o fim do turno
     voltam ao Teams; a aprovação vale pelo canal ou pelo terminal; o terminal continua usável; sem
     a sessão aberta, o canal avisa em vez de perder a mensagem; com channels bloqueado, a sessão
