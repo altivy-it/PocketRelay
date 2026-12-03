@@ -11,12 +11,12 @@ internal sealed partial class ConversationRouter
     internal const string HelpText = """
         Comandos do Pocket Relay:
         /nova <pasta> [agente]  cria uma sessão (pasta relativa parte da primeira pasta permitida)
-        /chats [agente]         lista os chats do VS Code nas pastas permitidas
-        /conectar <chat> [agente] [teams|tudo]  conduz um chat existente do VS Code pelo canal
+        /chats [agente]         lista os chats do VS Code e as sessões do terminal abertas com o channel
+        /conectar <chat> [agente] [teams|tudo]  conduz pelo canal um chat do VS Code ou uma sessão do terminal
         /espelho [teams|tudo]   mostra no canal só os turnos enviados daqui (teams) ou todos (tudo)
         /sessoes                lista as sessões (* = ativa nesta conversa)
         /usar <id>              escolhe a sessão ativa desta conversa
-        /status                 mostra a sessão ativa
+        /status                 mostra a sessão ativa e o modo das sessões do terminal
         /parar                  interrompe o turno em andamento
         /terminal               passa a sessão para o terminal e mostra o comando
         /retomar [id]           traz a sessão de volta do terminal
@@ -127,12 +127,15 @@ internal sealed partial class ConversationRouter
     {
         var session = await ActiveSessionAsync(input, cancellationToken);
         var mode = await presence.IsAwayAsync(cancellationToken) ? "ligado" : "desligado";
-        await ReplyAsync(
-            input,
-            (session is null ? "Nenhuma sessão ativa nesta conversa." : $"Sessão ativa: {Describe(session)}")
-            + $"\nModo ausente: {mode}.",
-            session?.Id ?? string.Empty,
-            cancellationToken);
+        var text = new System.Text.StringBuilder(session is null ? "Nenhuma sessão ativa nesta conversa." : $"Sessão ativa: {Describe(session)}")
+            .Append("\nModo ausente: ").Append(mode).Append('.');
+        foreach (var agent in agents.All.OfType<IAttachableAgent>())
+        {
+            if (await agent.DescribeAsync(cancellationToken) is { } line)
+                _ = text.Append('\n').Append(line);
+        }
+
+        await ReplyAsync(input, text.ToString(), session?.Id ?? string.Empty, cancellationToken);
     }
 
     private async Task PairAsync(ChannelInput input, string code, CancellationToken cancellationToken)
@@ -207,7 +210,16 @@ internal sealed partial class ConversationRouter
         if (await ActiveRunningAsync(input, cancellationToken) is not ({ } session, { } agent))
             return;
 
-        await agent.InterruptAsync(session, cancellationToken);
+        try
+        {
+            await agent.InterruptAsync(session, cancellationToken);
+        }
+        catch (AgentUnavailableException exception)
+        {
+            await ReplyAsync(input, exception.Message, session.Id, cancellationToken);
+            return;
+        }
+
         await ReplyAsync(input, $"Turno da sessão {session.ShortId} interrompido.", session.Id, cancellationToken);
     }
 
@@ -299,7 +311,10 @@ internal sealed partial class ConversationRouter
         {
             LogStartFailed(agent.Name, exception.GetType().Name);
             await store.SaveAsync(session with { Status = SessionStatus.Failed, UpdatedAt = Now }, cancellationToken);
-            await ReplyAsync(input, $"Falha ao iniciar {agent.Name} ({exception.GetType().Name}); veja o log do Relay.", session.Id, cancellationToken);
+            var reason = exception is AgentUnavailableException
+                ? exception.Message
+                : $"Falha ao iniciar {agent.Name} ({exception.GetType().Name}); veja o log do Relay.";
+            await ReplyAsync(input, reason, session.Id, cancellationToken);
             return null;
         }
     }

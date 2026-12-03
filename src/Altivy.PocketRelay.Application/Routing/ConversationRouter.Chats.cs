@@ -5,7 +5,7 @@ using Altivy.PocketRelay.Domain.Sessions;
 namespace Altivy.PocketRelay.Application.Routing;
 
 /// <summary>
-/// Conversas que já existem num agente (ex.: chats do VS Code): <c>/chats</c> lista as que estão nas
+/// Conversas que já existem num agente (chats do VS Code, sessões do terminal com o channel): <c>/chats</c> lista as que estão nas
 /// pastas permitidas, <c>/conectar</c> liga uma delas a uma sessão do Relay e <c>/espelho</c> escolhe
 /// se o canal mostra só os turnos enviados por ele ou todos.
 /// </summary>
@@ -17,26 +17,37 @@ internal sealed partial class ConversationRouter
 
     private async Task ListChatsAsync(RelayCommand command, ChannelInput input, CancellationToken cancellationToken)
     {
-        if (await AttachableAgentAsync(command.Arguments.Count > 0 ? command.Arguments[0] : string.Empty, input, cancellationToken) is not { } agent)
+        if (await AttachableTargetsAsync(command.Arguments.Count > 0 ? command.Arguments[0] : string.Empty, input, cancellationToken) is not { } targets)
             return;
 
-        var chats = await AllowedChatsAsync(agent, cancellationToken);
-        if (chats.Count == 0)
+        var text = new StringBuilder();
+        var listed = false;
+        foreach (var agent in targets)
         {
-            var roots = string.Join(", ", _sessions.EffectiveRoots());
-            await ReplyAsync(input, $"Nenhum chat de {agent.Name} nas pastas permitidas ({roots}).", string.Empty, cancellationToken);
-            return;
+            if (text.Length > 0)
+                _ = text.Append("\n\n");
+
+            var chats = await AllowedChatsAsync(agent, cancellationToken);
+            if (chats.Count == 0)
+            {
+                var roots = string.Join(", ", _sessions.EffectiveRoots());
+                _ = text.Append(await agent.EmptyListHintAsync(cancellationToken) ?? $"Nenhum chat de {agent.Name} nas pastas permitidas ({roots}).");
+                continue;
+            }
+
+            listed = true;
+            var attached = await AttachedSessionsAsync(agent, cancellationToken);
+            _ = text.Append("Chats de ").Append(agent.Name).Append(" (mais recentes primeiro; * = já conectado a uma sessão):");
+            foreach (var (chat, folder) in chats)
+            {
+                var marker = attached.ContainsKey(chat.Id) ? "*" : "-";
+                _ = text.Append('\n').Append(marker).Append(' ').Append(chat.ShortId).Append(' ').Append(chat.Title).Append(" (").Append(folder).Append(')');
+            }
         }
 
-        var attached = await AttachedSessionsAsync(agent, cancellationToken);
-        var text = new StringBuilder($"Chats de {agent.Name} (mais recentes primeiro; * = já conectado a uma sessão):");
-        foreach (var (chat, folder) in chats)
-        {
-            var marker = attached.ContainsKey(chat.Id) ? "*" : "-";
-            _ = text.Append('\n').Append(marker).Append(' ').Append(chat.ShortId).Append(' ').Append(chat.Title).Append(" (").Append(folder).Append(')');
-        }
+        if (listed)
+            _ = text.Append("\nPara conduzir um chat daqui: /conectar <id> [teams|tudo]");
 
-        _ = text.Append("\nPara conduzir um chat daqui: /conectar <id> [teams|tudo]");
         await ReplyAsync(input, text.ToString(), string.Empty, cancellationToken);
     }
 
@@ -50,21 +61,26 @@ internal sealed partial class ConversationRouter
             return;
         }
 
-        if (await AttachableAgentAsync(requested, input, cancellationToken) is not { } agent)
+        if (await AttachableTargetsAsync(requested, input, cancellationToken) is not { } targets)
             return;
 
         var prefix = command.Arguments[0].Trim();
-        var matches = (await AllowedChatsAsync(agent, cancellationToken))
-            .Where(item => item.Chat.ShortId.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
-                || item.Chat.Id.EndsWith("/" + prefix, StringComparison.OrdinalIgnoreCase))
-            .ToList();
+        var matches = new List<(IAttachableAgent Agent, (AgentConversation Chat, string Folder) Item)>();
+        foreach (var candidate in targets)
+        {
+            matches.AddRange((await AllowedChatsAsync(candidate, cancellationToken))
+                .Where(item => item.Chat.ShortId.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+                    || item.Chat.Id.EndsWith("/" + prefix, StringComparison.OrdinalIgnoreCase))
+                .Select(item => (candidate, item)));
+        }
+
         if (prefix.Length < MinimumChatPrefix || matches.Count != 1)
         {
             await ReplyAsync(input, $"Chat '{prefix}' não encontrado nas pastas permitidas (inexistente ou id ambíguo). Use /chats.", string.Empty, cancellationToken);
             return;
         }
 
-        var (chat, folder) = matches[0];
+        var (agent, (chat, folder)) = matches[0];
         var existing = (await AttachedSessionsAsync(agent, cancellationToken)).GetValueOrDefault(chat.Id);
         var session = existing is null
             ? AgentSession.Create(agent.Name, folder, Now) with { AgentSessionId = chat.Id, MirrorAll = mirror ?? false }
@@ -116,6 +132,15 @@ internal sealed partial class ConversationRouter
         await store.SaveAsync(updated, cancellationToken);
         agent.SetMirror(updated, mirrorAll);
         await ReplyAsync(input, $"Sessão {updated.ShortId}: {MirrorText(updated)}", updated.Id, cancellationToken);
+    }
+
+    /// <summary>O agente pedido pelo nome ou, sem nome, todos os que se conectam a conversas existentes.</summary>
+    private async Task<IReadOnlyList<IAttachableAgent>?> AttachableTargetsAsync(string name, ChannelInput input, CancellationToken cancellationToken)
+    {
+        if (name.Length > 0 || !agents.All.OfType<IAttachableAgent>().Any())
+            return await AttachableAgentAsync(name, input, cancellationToken) is { } agent ? [agent] : null;
+
+        return [.. agents.All.OfType<IAttachableAgent>()];
     }
 
     /// <summary>Agente pelo nome, ou o primeiro que se conecta a conversas existentes.</summary>

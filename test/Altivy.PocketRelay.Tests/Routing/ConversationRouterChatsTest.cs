@@ -177,6 +177,84 @@ public sealed class ConversationRouterChatsTest : IDisposable
         _channel.LastNotice.ShouldContain("Nenhum agente com conversas existentes");
     }
 
+    [Fact]
+    public async Task ChatsWithoutAgentListsEveryAttachableAgentAndExplainsEmptyOnes()
+    {
+        var terminal = Terminal(conversations: [], hint: "channels indisponível (organização): use /ausente.");
+
+        await Router([_vscode.Object, terminal.Object, _claude.Object]).HandleInputAsync(Input("/chats"), CancellationToken.None);
+
+        var text = _channel.LastNotice;
+        text.ShouldContain("Chats de vscode");
+        text.ShouldContain("channels indisponível (organização): use /ausente.");
+    }
+
+    [Fact]
+    public async Task AttachFindsTheChatInAnyAttachableAgent()
+    {
+        var folder = _root.CreateSubdirectory("api").FullName;
+        var terminal = Terminal(conversations: [new AgentConversation("7e071a93-aaaa-bbbb-cccc-dddddddddddd", "sessão do terminal em api", folder)]);
+
+        await Router([_vscode.Object, terminal.Object]).HandleInputAsync(Input("/conectar 7e071a93"), CancellationToken.None);
+
+        var session = _store.Sessions.ShouldHaveSingleItem();
+        session.Agent.ShouldBe("terminal");
+        session.Owner.ShouldBe(SessionOwner.Relay);
+    }
+
+    [Fact]
+    public async Task UnavailableAgentMessageReachesTheChannel()
+    {
+        var folder = _root.CreateSubdirectory("api").FullName;
+        var terminal = Terminal(conversations: [new AgentConversation("7e071a93-aaaa-bbbb-cccc-dddddddddddd", "sessão do terminal em api", folder)]);
+        _ = terminal.Setup(agent => agent.StartAsync(It.IsAny<StartSessionRequest>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new AgentUnavailableException("A sessão do terminal 7e071a93 não está aberta com o canal."));
+
+        await Router([terminal.Object]).HandleInputAsync(Input("/conectar 7e071a93 terminal"), CancellationToken.None);
+
+        _channel.LastNotice.ShouldBe("A sessão do terminal 7e071a93 não está aberta com o canal.");
+        _store.Sessions.ShouldHaveSingleItem().Status.ShouldBe(SessionStatus.Failed);
+    }
+
+    [Fact]
+    public async Task MessageRefusedByAgentIsExplainedAndSessionStaysIdle()
+    {
+        var folder = _root.CreateSubdirectory("api").FullName;
+        var terminal = Terminal(conversations: [new AgentConversation("7e071a93-aaaa-bbbb-cccc-dddddddddddd", "sessão do terminal em api", folder)]);
+        _ = terminal.Setup(agent => agent.SendAsync(It.IsAny<AgentSession>(), It.IsAny<Altivy.PocketRelay.Domain.Conversation.UserMessage>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new AgentUnavailableException("A sessão do terminal fechou."));
+        var router = Router([terminal.Object]);
+        await router.HandleInputAsync(Input("/conectar 7e071a93"), CancellationToken.None);
+
+        await router.HandleInputAsync(Input("rode os testes"), CancellationToken.None);
+
+        _channel.LastNotice.ShouldBe("A sessão do terminal fechou.");
+        _store.Sessions.ShouldHaveSingleItem().Status.ShouldBe(SessionStatus.Idle);
+    }
+
+    [Fact]
+    public async Task StatusShowsHowTerminalSessionsTalk()
+    {
+        var terminal = Terminal(conversations: [], describe: "Sessões do terminal: fluxo atual, sem channels (organização).");
+
+        await Router([_vscode.Object, terminal.Object]).HandleInputAsync(Input("/status"), CancellationToken.None);
+
+        _channel.LastNotice.ShouldContain("Modo ausente: desligado.\nSessões do terminal: fluxo atual, sem channels (organização).");
+    }
+
+    private static Mock<IAttachableAgent> Terminal(AgentConversation[] conversations, string? hint = null, string? describe = null)
+    {
+        var terminal = new Mock<IAttachableAgent>();
+        _ = terminal.SetupGet(agent => agent.Name).Returns("terminal");
+        _ = terminal.SetupGet(agent => agent.Type).Returns("claude-hooks");
+        _ = terminal.Setup(agent => agent.ListConversationsAsync(It.IsAny<CancellationToken>())).ReturnsAsync(conversations);
+        _ = terminal.Setup(agent => agent.EmptyListHintAsync(It.IsAny<CancellationToken>())).Returns(() => ValueTask.FromResult(hint));
+        _ = terminal.Setup(agent => agent.DescribeAsync(It.IsAny<CancellationToken>())).Returns(() => ValueTask.FromResult(describe));
+        _ = terminal.Setup(agent => agent.StartAsync(It.IsAny<StartSessionRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((StartSessionRequest request, CancellationToken _) => request.Resume);
+        return terminal;
+    }
+
     [Theory]
     [InlineData("teams", false)]
     [InlineData("TUDO", true)]

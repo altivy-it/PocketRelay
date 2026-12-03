@@ -14,6 +14,7 @@ namespace Altivy.PocketRelay.Agents.Hooks;
 /// Fonte <c>claude-hooks</c>: sessões do Claude Code abertas fora do Relay (terminal, <c>--bg</c>)
 /// entregam avisos e pedidos de permissão pelos hooks. Só age com o modo ausente ligado; fora dele,
 /// tudo fica no terminal. Sem decisão no prazo, o pedido volta para o terminal (nunca aprova sozinho).
+/// Sessões abertas com o channel do Pocket Relay também conversam pelo canal (TerminalHookSource.Channels.cs).
 /// </summary>
 internal sealed partial class TerminalHookSource(
     string name,
@@ -21,20 +22,22 @@ internal sealed partial class TerminalHookSource(
     IConversationBus bus,
     TimeProvider timeProvider,
     TimeSpan requestTimeToLive,
-    ILogger<TerminalHookSource> logger) : IInteractionSource
+    ILogger<TerminalHookSource> logger,
+    IChannelSupportProbe channelSupport) : IInteractionSource
 {
     private readonly ConcurrentDictionary<string, TaskCompletionSource<string>> _pending = new(StringComparer.Ordinal);
     private readonly ILogger<TerminalHookSource> _logger = logger;
+    private readonly IChannelSupportProbe _channelSupport = channelSupport;
 
     public string Name => name;
 
     public string Type => SourceTypes.ClaudeHooks;
 
-    public AgentCapabilities Capabilities => AgentCapabilities.Approvals | AgentCapabilities.Notifications;
+    public AgentCapabilities Capabilities => AgentCapabilities.Approvals | AgentCapabilities.Notifications | AgentCapabilities.Conversation;
 
-    public bool IsPending(PendingInteraction interaction) => _pending.ContainsKey(interaction.Id);
+    public bool IsPending(PendingInteraction interaction) => IsChannelPending(interaction) || _pending.ContainsKey(interaction.Id);
 
-    public Task<DispatchStatus> ResolveAsync(PendingInteraction interaction, InteractionAnswer answer, CancellationToken cancellationToken)
+    public async Task<DispatchStatus> ResolveAsync(PendingInteraction interaction, InteractionAnswer answer, CancellationToken cancellationToken)
     {
         var decision = answer.Decision switch
         {
@@ -43,16 +46,22 @@ internal sealed partial class TerminalHookSource(
             _ => null,
         };
         if (decision is null)
-            return Task.FromResult(DispatchStatus.Rejected);
+            return DispatchStatus.Rejected;
 
-        return Task.FromResult(_pending.TryRemove(interaction.Id, out var waiting) && waiting.TrySetResult(decision)
+        if (await ResolveThroughChannelAsync(interaction, decision, cancellationToken) is { } status)
+            return status;
+
+        return _pending.TryRemove(interaction.Id, out var waiting) && waiting.TrySetResult(decision)
             ? DispatchStatus.Accepted
-            : DispatchStatus.Unavailable);
+            : DispatchStatus.Unavailable;
     }
 
     /// <summary>Trata um evento de hook; <paramref name="cancellationToken"/> cancela quando o cliente desiste.</summary>
     public async Task<HookResponse> HandleAsync(HookRequest request, CancellationToken cancellationToken)
     {
+        if (await HandleAttachedAsync(request, cancellationToken) is { } attached)
+            return attached;
+
         if (!await presence.IsAwayAsync(cancellationToken))
             return HookResponse.None;
 
