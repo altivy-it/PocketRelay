@@ -226,6 +226,34 @@ As fases 0 e 1 (diagnósticos, Teams Workflow e conector do Agent Host) foram co
     voltam ao Teams; a aprovação vale pelo canal ou pelo terminal; o terminal continua usável; sem
     a sessão aberta, o canal avisa em vez de perder a mensagem; com channels bloqueado, a sessão
     cai no fluxo atual e o canal avisa o motivo e o que usar (`/ausente`, `/exit` + `/retomar`).
+  - 2026-12-03, implementação ([guia](../../agentes/claude-code.md#conversar-pelo-canal-com-a-sessão-do-terminal-channels)):
+    - `pocket-relay-hook channel`: servidor MCP de channel (stdio, sem SDK, Native AOT) registrado
+      no escopo do usuário (`claude mcp add -s user pocket-relay`, feito pelo `setup` e desfeito
+      pelo `uninstall`). Só age quando o processo pai (`claude`) recebeu
+      `--dangerously-load-development-channels server:pocket-relay` ou `--channels server:pocket-relay`;
+      nas outras sessões, inclusive as `claude -p` do Relay, responde sem ferramentas nem canal.
+      Anuncia a sessão ao Relay pelo socket dos hooks (`ChannelOpen` com `CLAUDE_CODE_SESSION_ID`
+      e a pasta) e fica conectado; sem Relay, tenta de novo a cada 5 s.
+    - Agente `terminal` (`claude-hooks`) passa a conduzir conversas existentes: `/chats` (sem
+      agente, lista todos os que conduzem conversas existentes), `/conectar`, `/espelho`. A
+      mensagem vira `notifications/claude/channel` (`chat_id`, `sender`), a `reply` volta como
+      texto do agente, o `Stop` fecha o turno (com a última mensagem quando não houve `reply`), e a
+      permissão vem por `claude/channel/permission` (o hook `PermissionRequest` da sessão conectada
+      não abre um segundo cartão). Sessão fechada: o canal recebe o aviso e a sessão fica com o
+      terminal.
+    - Detecção pela regra proposta acima, com cache de 10 min: `/status`, o aviso de abertura e
+      `/chats` dizem o modo e o motivo. Erros do agente com texto para o usuário
+      (`AgentUnavailableException`) passam a aparecer no canal em vez de "veja o log".
+    - Descobertas: `server:<nome>` também acha servidores no escopo do usuário (`~/.claude.json`),
+      então não precisa de `.mcp.json` por projeto (o que falhava na prova era `--mcp-config`); o
+      servidor MCP herda `CLAUDE_CODE_SESSION_ID` e roda na pasta da sessão; o `-e` do
+      `claude mcp add` aceita vários valores e engole o nome se vier antes dele.
+    - Validado: 42 testes novos (servidor MCP, detecção da flag, regra de detecção, fluxo no agente,
+      ponta a ponta pelo socket real, roteador e `setup`/`uninstall`); com o Claude Code 2.1.332
+      real no `tux-lab`, o binário AOT detectou a flag, anunciou a sessão com o id e a pasta reais e
+      ficou inerte sem a flag. A entrega da mensagem ao modelo não foi vista: a organização bloqueia
+      channels. Pendente para fechar a S3-10: homologar o aceite em conta com channels liberado
+      (pessoal ou organização com `channelsEnabled`) e a regra com o cache da organização preenchido.
 
 ## Fase 4: Mais canais
 

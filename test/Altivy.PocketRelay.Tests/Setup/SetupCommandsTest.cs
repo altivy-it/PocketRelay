@@ -92,6 +92,37 @@ public sealed class SetupCommandsTest : IDisposable
     }
 
     [Fact]
+    public async Task SetupWithTerminalHooksRegistersTheChannelServerOnce()
+    {
+        var answers = _sandbox.ServiceAnswers();
+        answers["POCKETRELAY_AGENT_TERMINAL"] = "true";
+        _ = _sandbox.Runner.With("claude");
+        var registered = false;
+        var service = _sandbox.Runner.Handler;
+        _sandbox.Runner.Handler = call => call switch
+        {
+            "claude mcp get pocket-relay" => new ProcessResult(registered ? 0 : 1, string.Empty, string.Empty),
+            _ when call.StartsWith("claude mcp add", StringComparison.Ordinal) => Registered(),
+            _ => service(call),
+        };
+
+        (await RunAsync(["setup"], answers)).ShouldBe(0, _sandbox.Error.ToString());
+
+        _sandbox.Runner.Calls.ShouldContain($"claude mcp add -s user pocket-relay -- {Path.Combine(Layout.BinDirectory, "pocket-relay-hook")} channel");
+        _sandbox.Output.ToString().ShouldContain("--dangerously-load-development-channels server:pocket-relay");
+
+        var yes = new Dictionary<string, string> { ["POCKETRELAY_UNINSTALL"] = "true" };
+        (await RunAsync(["uninstall"], yes, InstalledLayout())).ShouldBe(0, _sandbox.Error.ToString());
+        _sandbox.Runner.Calls.ShouldContain("claude mcp remove -s user pocket-relay");
+
+        ProcessResult Registered()
+        {
+            registered = true;
+            return new ProcessResult(0, string.Empty, string.Empty);
+        }
+    }
+
+    [Fact]
     public async Task SetupInContainerModeWritesComposeVariables()
     {
         var answers = _sandbox.ServiceAnswers();

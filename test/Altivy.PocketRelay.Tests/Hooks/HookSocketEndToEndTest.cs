@@ -56,6 +56,7 @@ public sealed class HookSocketEndToEndTest : IAsyncLifetime, IDisposable
     public void Dispose()
     {
         _server.Dispose();
+        _sources.Dispose();
         _stop.Dispose();
     }
 

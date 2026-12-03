@@ -56,7 +56,7 @@ internal static class SetupCommand
         if (!await ProbeAsync(context, options, cancellationToken))
             return 1;
 
-        await InstallCommandLinksAsync(context, options);
+        await InstallCommandLinksAsync(context, options, cancellationToken);
         var started = container
             ? await StartContainerAsync(context, options, cancellationToken)
             : await StartServiceAsync(context, cancellationToken);
@@ -241,10 +241,10 @@ internal static class SetupCommand
         return true;
     }
 
-    /// <summary><c>~/.local/bin/pocket-relay</c> e, com o modo ausente, o cliente e os hooks do Claude Code.</summary>
-    private static async Task InstallCommandLinksAsync(SetupContext context, RelayOptions options)
+    /// <summary><c>~/.local/bin/pocket-relay</c> e, com o modo ausente, o cliente, os hooks e o channel do Claude Code.</summary>
+    private static async Task InstallCommandLinksAsync(SetupContext context, RelayOptions options, CancellationToken cancellationToken)
     {
-        var (layout, terminal, output) = (context.Layout, context.Terminal, context.Output);
+        var (layout, output) = (context.Layout, context.Output);
         PrivateFiles.ReplaceSymbolicLink(Path.Combine(layout.BinDirectory, InstallLayout.CommandLink), Path.Combine("..", "lib", "pocketrelay", "current", InstallLayout.HostExecutable));
         await output.WriteLineAsync($"Comando: {Path.Combine(layout.BinDirectory, InstallLayout.CommandLink)} (pocket-relay doctor, upgrade, uninstall...).");
 
@@ -252,6 +252,13 @@ internal static class SetupCommand
             return;
 
         PrivateFiles.ReplaceSymbolicLink(Path.Combine(layout.BinDirectory, InstallLayout.HookExecutable), Path.Combine("..", "lib", "pocketrelay", "current", InstallLayout.HookExecutable));
+        await InstallClaudeHooksAsync(context, options);
+        await ClaudeChannelRegistration.RegisterAsync(context, cancellationToken);
+    }
+
+    private static async Task InstallClaudeHooksAsync(SetupContext context, RelayOptions options)
+    {
+        var (layout, terminal, output) = (context.Layout, context.Terminal, context.Output);
         var settings = ClaudeHookSettings.Load(layout.ClaudeSettings);
         if (ClaudeHookSettings.HasHooks(settings))
         {

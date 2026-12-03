@@ -61,7 +61,7 @@ Digite no cartão de composição e clique **Enviar** (ou use os atalhos):
 | `/nova <pasta> [agente]` | Cria uma sessão na pasta (relativa à pasta de projetos) e a torna ativa |
 | `/sessoes` | Lista as sessões (`*` = ativa nesta conversa) |
 | `/usar <id>` | Escolhe a sessão ativa |
-| `/status` | Mostra a sessão ativa (agente, pasta, estado) |
+| `/status` | Mostra a sessão ativa (agente, pasta, estado), o modo ausente e como as sessões do terminal conversam (channels ou fluxo atual) |
 | `/parar` | Interrompe o turno em andamento; a sessão continua |
 | `/terminal` | Libera a sessão para o terminal e devolve o comando para continuar lá |
 | `/retomar [id]` | Traz a sessão de volta do terminal (ou de um encerramento) |
@@ -71,9 +71,9 @@ Digite no cartão de composição e clique **Enviar** (ou use os atalhos):
 | `/parear <código>` | Autoriza a sua identidade com o código gerado no host por `--pair` ([detalhes](configuracao.md#identidades-e-pareamento)) |
 | `/identidades` | Lista as identidades autorizadas (configuradas e pareadas) |
 | `/esquecer <id>` | Remove uma identidade pareada (id curto de `/identidades`) |
-| `/chats [agente]` | Lista os chats do VS Code (Agent Host) cujas pastas estão nas pastas permitidas ([detalhes](agentes/vscode-agent-host.md#conduzir-um-chat-do-vs-code-pelo-canal)) |
-| `/conectar <chat> [agente] [teams\|tudo]` | Liga um chat existente do VS Code a uma sessão: as mensagens daqui vão para ele e as aprovações dele chegam aqui |
-| `/espelho [teams\|tudo]` | Na sessão conectada a um chat do VS Code: `teams` mostra só os turnos enviados pelo canal; `tudo`, também os iniciados no VS Code |
+| `/chats [agente]` | Lista as conversas existentes que dá para conduzir daqui, nas pastas permitidas: chats do VS Code ([detalhes](agentes/vscode-agent-host.md#conduzir-um-chat-do-vs-code-pelo-canal)) e sessões do terminal abertas com o channel ([detalhes](agentes/claude-code.md#conversar-pelo-canal-com-a-sessão-do-terminal-channels)) |
+| `/conectar <chat> [agente] [teams\|tudo]` | Liga um chat do VS Code ou uma sessão do terminal a uma sessão do Relay: as mensagens daqui vão para ela e as aprovações dela chegam aqui |
+| `/espelho [teams\|tudo]` | Na sessão conectada (`/conectar`): `teams` mostra só os turnos enviados pelo canal; `tudo`, também os iniciados no VS Code ou no terminal |
 | `/novo-cartao` | Publica um cartão de composição novo no fim da conversa (útil quando o atual ficou lá em cima); o anterior deixa de valer |
 | `/ajuda` | Mostra a ajuda |
 

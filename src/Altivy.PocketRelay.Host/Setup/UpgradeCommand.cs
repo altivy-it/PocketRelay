@@ -170,6 +170,8 @@ internal static class UninstallCommand
             await output.WriteLineAsync("Hooks do Pocket Relay removidos do Claude Code.");
         }
 
+        await ClaudeChannelRegistration.RemoveAsync(context, cancellationToken);
+
         foreach (var name in new[] { InstallLayout.CommandLink, InstallLayout.HookExecutable })
         {
             var link = new FileInfo(Path.Combine(layout.BinDirectory, name));

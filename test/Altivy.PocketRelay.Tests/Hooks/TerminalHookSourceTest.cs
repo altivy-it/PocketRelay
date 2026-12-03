@@ -29,7 +29,7 @@ public sealed class TerminalHookSourceTest
 
         _bus.Reader.TryRead(out _).ShouldBeFalse();
         source.Type.ShouldBe("claude-hooks");
-        source.Capabilities.ShouldBe(AgentCapabilities.Approvals | AgentCapabilities.Notifications);
+        source.Capabilities.ShouldBe(AgentCapabilities.Approvals | AgentCapabilities.Notifications | AgentCapabilities.Conversation);
     }
 
     [Fact]
@@ -133,7 +133,7 @@ public sealed class TerminalHookSourceTest
         TerminalHookSource.Summary("Write", JsonNode.Parse(input)).ShouldBe(expected);
 
     private TerminalHookSource Source(TimeSpan? timeToLive = null) =>
-        new("terminal", _presence, _bus, TimeProvider.System, timeToLive ?? TimeSpan.FromMinutes(15), NullLogger<TerminalHookSource>.Instance);
+        new("terminal", _presence, _bus, TimeProvider.System, timeToLive ?? TimeSpan.FromMinutes(15), NullLogger<TerminalHookSource>.Instance, new FixedChannelSupport(false, "teste"));
 
     private async Task<ConversationEvent> NextAsync() =>
         await _bus.Reader.ReadAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5));
@@ -152,4 +152,16 @@ public sealed class TerminalHookSourceTest
         """);
 
     private static HookRequest Request(string hookEvent, string payload) => new(hookEvent, JsonNode.Parse(payload)!.AsObject());
+}
+
+/// <summary>Resposta fixa do detector de channels.</summary>
+internal sealed class FixedChannelSupport(bool available, string reason) : IChannelSupportProbe
+{
+    public int Calls { get; private set; }
+
+    public ValueTask<ChannelSupport> GetAsync(CancellationToken cancellationToken)
+    {
+        Calls++;
+        return ValueTask.FromResult(new ChannelSupport(available, reason));
+    }
 }

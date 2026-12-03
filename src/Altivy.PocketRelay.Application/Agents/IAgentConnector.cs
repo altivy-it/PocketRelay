@@ -87,6 +87,33 @@ internal interface IAttachableAgent : IConversationalAgent
 
     /// <summary>Troca o espelhamento da sessão em andamento (turnos do canal ou todos).</summary>
     void SetMirror(AgentSession session, bool mirrorAll);
+
+    /// <summary>Linha do <c>/status</c> sobre como este agente conversa (ex.: modo das sessões do terminal), ou <see langword="null"/>.</summary>
+    ValueTask<string?> DescribeAsync(CancellationToken cancellationToken) => ValueTask.FromResult<string?>(null);
+
+    /// <summary>O que dizer quando <see cref="ListConversationsAsync"/> não traz nada (motivo e o que fazer), ou <see langword="null"/>.</summary>
+    ValueTask<string?> EmptyListHintAsync(CancellationToken cancellationToken) => ValueTask.FromResult<string?>(null);
+}
+
+/// <summary>
+/// O agente não pode fazer o que foi pedido agora; <see cref="Exception.Message"/> é mostrada ao usuário
+/// no canal (texto curto, sem dados internos).
+/// </summary>
+internal sealed class AgentUnavailableException : InvalidOperationException
+{
+    public AgentUnavailableException()
+    {
+    }
+
+    public AgentUnavailableException(string message)
+        : base(message)
+    {
+    }
+
+    public AgentUnavailableException(string message, Exception innerException)
+        : base(message, innerException)
+    {
+    }
 }
 
 /// <summary>

@@ -28,6 +28,9 @@ internal static class HookEvents
     public const string PermissionRequest = "PermissionRequest";
     public const string Notification = "Notification";
     public const string Stop = "Stop";
+
+    /// <summary>Não é hook: o <c>pocket-relay-hook channel</c> abre uma conexão que fica aberta enquanto a sessão durar.</summary>
+    public const string ChannelOpen = "ChannelOpen";
 }
 
 /// <summary>

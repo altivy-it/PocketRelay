@@ -86,7 +86,16 @@ internal sealed partial class ConversationRouter(
         if (await RunningAgentAsync(input, session, cancellationToken) is not { } agent)
             return;
 
-        await agent.SendAsync(session, new UserMessage(session.Id, Now, text, input.Sender), cancellationToken);
+        try
+        {
+            await agent.SendAsync(session, new UserMessage(session.Id, Now, text, input.Sender), cancellationToken);
+        }
+        catch (AgentUnavailableException exception)
+        {
+            await ReplyAsync(input, exception.Message, session.Id, cancellationToken);
+            return;
+        }
+
         await store.SaveAsync(session with { Status = SessionStatus.Busy, UpdatedAt = Now }, cancellationToken);
     }
 
