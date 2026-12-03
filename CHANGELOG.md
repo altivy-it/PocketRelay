@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0](https://github.com/altivy-it/PocketRelay/compare/v0.5.0...v0.6.0) (2026-12-03)
+
+
+### Adicionado
+
+* **claude-hooks:** conversa pelo canal com sessões abertas no terminal via channels (S3-10) ([#19](https://github.com/altivy-it/PocketRelay/issues/19)) ([dc2a59d](https://github.com/altivy-it/PocketRelay/commit/dc2a59daf285a40ed8ab0bb3740598cf95e6c391))
+
 ## [0.5.0](https://github.com/altivy-it/PocketRelay/compare/v0.4.0...v0.5.0) (2026-12-02)
 
 
