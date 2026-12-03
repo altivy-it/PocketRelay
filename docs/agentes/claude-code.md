@@ -128,6 +128,50 @@ Sem os aliases, o equivalente é:
 ssh -t <servidor> 'mkdir -p ~/projetos/<pasta> && cd ~/projetos/<pasta> && tmux new-session -A -s claude-<pasta> claude'
 ```
 
+## Colar texto e prints pelo ssh
+
+Com o Claude Code no servidor (via `cl`), texto e imagem se comportam de jeitos diferentes:
+
+| O que colar | Como |
+| --- | --- |
+| Texto | `Ctrl+Shift+V` no terminal da sua máquina: o terminal digita o texto na sessão remota. |
+| Imagem (print) | O `Ctrl+V` do Claude Code lê a área de transferência **do servidor**, que não tem o seu print. Envie a imagem para o servidor e passe o caminho ao Claude. |
+
+O helper `printrelay` faz o envio da imagem num passo. Num ambiente gerenciado por Ansible,
+ele costuma vir do playbook da estação junto com os outros helpers do terminal (exemplo
+fictício: role `terminal` do `workstation-ansible`), instalado em
+`~/.local/lib/<estacao>/printrelay.sh` e carregado pelo `~/.bashrc`/`~/.zshrc`.
+
+**Uso:**
+
+1. Copie o print para a área de transferência (PrintScreen, recorte ou "Copiar imagem").
+2. Num terminal **da sua máquina** (fora do `ssh`), rode:
+
+   ```bash
+   printrelay              # nome automático: print-AAAAMMDD-HHMMSS.png
+   printrelay erro-teams   # nome escolhido: erro-teams.png
+   ```
+
+   A saída é o caminho no servidor (ex.: `~/prints/erro-teams.png`), que já fica na área
+   de transferência.
+3. Na sessão do Claude Code, digite `veja ` e cole o caminho com `Ctrl+Shift+V`. O Claude lê
+   a imagem do disco do servidor.
+
+O `printrelay` lê a imagem com `wl-paste` (Wayland) ou `xclip` (X11), grava no servidor por
+uma única conexão `ssh` sem senha (`BatchMode`) numa pasta privada (`umask 077`) e apaga o
+arquivo temporário local. `PRINTRELAY_HOST` e `PRINTRELAY_DIR` trocam o servidor e a pasta
+de destino sem reinstalar.
+
+Sem o helper, o equivalente manual é:
+
+```bash
+# Wayland (no X11: xclip -selection clipboard -target image/png -out)
+wl-paste --type image/png | ssh <servidor> 'umask 077 && mkdir -p ~/prints && cat > ~/prints/print.png'
+```
+
+Depois, no Claude Code: `veja ~/prints/print.png`. Alternativas: `scp` do arquivo ou, no
+VS Code Remote-SSH, arrastar a imagem para o explorador e referenciar o caminho.
+
 ## Problemas comuns
 
 | Sintoma | Causa provável |
@@ -136,3 +180,5 @@ ssh -t <servidor> 'mkdir -p ~/projetos/<pasta> && cd ~/projetos/<pasta> && tmux 
 | Nenhum cartão de permissão | `ClaudeCode:SettingSources` incluindo `user` com regras que já aprovam a ferramenta. |
 | `/terminal` devolve caminho que o terminal não encontra | No container, `RELAY_PROJECTS_DIR` não é o caminho real. |
 | Bash do agente não encontra `git` | Relay em container com a imagem mínima ([ferramentas do agente](../container.md#ferramentas-do-agente)). |
+| `Ctrl+V` não cola o print no Claude pelo `ssh` | A área de transferência lida é a do servidor; envie a imagem com `printrelay` ([colar prints](#colar-texto-e-prints-pelo-ssh)). |
+| `printrelay` falha ao enviar | `ssh <servidor> true` precisa entrar sem senha (chave carregada no agente). |
