@@ -19,6 +19,12 @@ internal static class AhpProtocol
     public const string DispatchActionMethod = "dispatchAction";
     public const string ActionNotification = "action";
 
+    /// <summary>
+    /// Requisição do host para checar se o cliente está vivo: sem dados por 10 s o Agent Host manda
+    /// <c>ping</c> e, sem resposta em mais 20 s, fecha a conexão.
+    /// </summary>
+    public const string PingMethod = "ping";
+
     public const string InputRequested = "chat/inputRequested";
     public const string InputCompleted = "chat/inputCompleted";
     public const string ToolCallStart = "chat/toolCallStart";
