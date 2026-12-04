@@ -99,6 +99,29 @@ public sealed class AhpWebSocketConnectionTest : IAsyncLifetime
             () => connection.RequestAsync("ping", [], CancellationToken.None));
     }
 
+    [Theory]
+    [InlineData("ping", true)]
+    [InlineData("desconhecido", false)]
+    public async Task HostRequestsAreAnsweredSoTheHostKeepsTheConnection(string method, bool answered)
+    {
+        await using var connection = new AhpWebSocketConnection();
+        await connection.ConnectAsync(_endpoint!, Token, CancellationToken.None);
+
+        await connection.NotifyAsync("askMe", new JsonObject { ["method"] = method }, CancellationToken.None);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        var reply = (await connection.Notifications.ReadAsync(timeout.Token)).Parameters;
+
+        reply.GetProperty("id").GetInt64().ShouldBe(41);
+        reply.TryGetProperty("result", out _).ShouldBe(answered);
+        reply.TryGetProperty("error", out var error).ShouldBe(!answered);
+        if (!answered)
+            error.GetProperty("code").GetInt32().ShouldBe(-32601);
+    }
+
+    [Fact]
+    public void ReplyKeepsStringIds() =>
+        AhpWebSocketConnection.ReplyToHost(JsonValue.Create("abc"), "ping")["id"]!.GetValue<string>().ShouldBe("abc");
+
     private async Task HandleAsync(HttpContext context)
     {
         if (!context.WebSockets.IsWebSocketRequest)
@@ -120,6 +143,13 @@ public sealed class AhpWebSocketConnectionTest : IAsyncLifetime
             }
 
             var request = JsonNode.Parse(buffer.AsSpan(0, received.Count))!.AsObject();
+            if (request["method"] is null)
+            {
+                // Resposta do cliente a uma requisição do host: devolvida como notificação para o teste ler.
+                await SendAsync(socket, new JsonObject { ["jsonrpc"] = "2.0", ["method"] = "reply", ["params"] = request.DeepClone() });
+                continue;
+            }
+
             var method = request["method"]!.GetValue<string>();
             var id = request["id"]?.GetValue<long>();
             switch (method)
@@ -129,6 +159,9 @@ public sealed class AhpWebSocketConnectionTest : IAsyncLifetime
                     return;
                 case "fail":
                     await SendAsync(socket, new JsonObject { ["jsonrpc"] = "2.0", ["id"] = id, ["error"] = new JsonObject { ["code"] = -32000, ["message"] = "falha" } });
+                    break;
+                case "askMe":
+                    await SendAsync(socket, new JsonObject { ["jsonrpc"] = "2.0", ["id"] = 41, ["method"] = request["params"]!["method"]!.DeepClone(), ["params"] = new JsonObject { ["channel"] = AhpProtocol.RootChannel } });
                     break;
                 case "notifyMe":
                     await SendAsync(socket, new JsonObject { ["jsonrpc"] = "2.0", ["method"] = "action", ["params"] = new JsonObject { ["type"] = "chat/turnStarted" } });
