@@ -49,6 +49,10 @@ services:
       NO_PROXY: "${NO_PROXY:-127.0.0.1,localhost}"
     # O Relay grava o estado a cada 15 s; --health confere que ele esta vivo e com banco. O Docker
     # so marca o container como unhealthy; o reinicio automatico vem do Quadlet (Podman, docs/container.md).
+    # podman/docker logs pocketrelay; o log do container e limitado a 10 MB.
+    logging:
+      options:
+        max-size: "10m"
     healthcheck:
       test: ["CMD", "/opt/pocketrelay/Altivy.PocketRelay.Host", "--health"]
       interval: 30s

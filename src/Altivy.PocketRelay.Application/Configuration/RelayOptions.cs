@@ -53,6 +53,9 @@ internal sealed class RelayOptions
     /// <summary>Estado de saúde gravado para o <c>--health</c>, o healthcheck e o watchdog do systemd.</summary>
     public HealthOptions Health { get; set; } = new();
 
+    /// <summary>Arquivo de log do serviço nativo: permissão e rotação por tamanho.</summary>
+    public LogOptions Logs { get; set; } = new();
+
     /// <summary>
     /// Quando verdadeiro (padrao), observa e registra pedidos sem publicar no Teams.
     /// O envio real exige <c>false</c> explicito na configuracao.
@@ -160,6 +163,24 @@ internal sealed class HealthOptions
 
         return Path.Combine(stateHome, "pocketrelay", "health.json");
     }
+}
+
+/// <summary>
+/// Arquivo em que o systemd grava a saída do Relay (<c>StandardOutput=append:</c>). O Relay mantém o
+/// arquivo com <c>0600</c> e, acima de <see cref="MaxBytes"/>, copia para <c>.1</c> (até
+/// <see cref="Keep"/> cópias) e zera o original, que o systemd continua a usar.
+/// </summary>
+internal sealed class LogOptions
+{
+    /// <summary>Liga a rotação (padrão).</summary>
+    public bool Rotate { get; set; } = true;
+
+    /// <summary>Caminho absoluto; vazio usa o arquivo para onde vai a saída padrão, se for um arquivo.</summary>
+    public string File { get; set; } = string.Empty;
+
+    public long MaxBytes { get; set; } = 10 * 1024 * 1024;
+
+    public int Keep { get; set; } = 3;
 }
 
 /// <summary>Uma fonte de pedidos, ligada ou desligada por configuracao.</summary>

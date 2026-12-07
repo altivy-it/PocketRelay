@@ -16,6 +16,7 @@ namespace Altivy.PocketRelay.Host.Health;
 [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
 internal sealed partial class HealthWorker(
     HealthRegistry registry,
+    RelayMetrics metrics,
     IChannelStateStore store,
     ISystemdNotifier notifier,
     IHostApplicationLifetime lifetime,
@@ -27,6 +28,9 @@ internal sealed partial class HealthWorker(
     private static readonly TimeSpan s_databaseTimeout = TimeSpan.FromSeconds(5);
 
     private readonly HealthOptions _options = options.Value.Health;
+    private readonly LogOptions _logs = options.Value.Logs;
+    private readonly string? _logFile = OperatingSystem.IsWindows() ? null : LogFileRotator.Resolve(options.Value.Logs);
+    private readonly DateTimeOffset _startedAt = timeProvider.GetUtcNow();
     private readonly ILogger<HealthWorker> _logger = logger;
     private HealthState? _lastState;
 
@@ -66,6 +70,7 @@ internal sealed partial class HealthWorker(
     /// <summary>Confere o banco, grava o estado e o informa ao systemd; devolve o pior estado.</summary>
     internal async Task<HealthState> CheckAsync(CancellationToken cancellationToken)
     {
+        RotateLog();
         await CheckDatabaseAsync(cancellationToken);
         var report = Report(stopped: false);
         TryWrite(report);
@@ -108,7 +113,20 @@ internal sealed partial class HealthWorker(
     }
 
     private HealthReport Report(bool stopped) =>
-        new(ProductVersion.Current, Environment.ProcessId, timeProvider.GetUtcNow(), Interval, stopped, registry.Snapshot());
+        new(ProductVersion.Current, Environment.ProcessId, timeProvider.GetUtcNow(), Interval, stopped, registry.Snapshot(), _startedAt, metrics.Snapshot());
+
+    private void RotateLog()
+    {
+        try
+        {
+            if (LogFileRotator.Check(_logFile, _logs))
+                LogRotated(_logs.Keep);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            LogRotationFailed(exception.GetType().Name);
+        }
+    }
 
     private void TryWrite(HealthReport report)
     {
@@ -142,4 +160,10 @@ internal sealed partial class HealthWorker(
 
     [LoggerMessage(EventId = 1102, Level = LogLevel.Warning, Message = "Não foi possível gravar o estado de saúde ({Reason}).")]
     private partial void LogWriteFailed(string reason);
+
+    [LoggerMessage(EventId = 1103, Level = LogLevel.Information, Message = "Log do Relay rodado (cópias mantidas: {Keep}).")]
+    private partial void LogRotated(int keep);
+
+    [LoggerMessage(EventId = 1104, Level = LogLevel.Warning, Message = "Não foi possível rodar o log do Relay ({Reason}).")]
+    private partial void LogRotationFailed(string reason);
 }

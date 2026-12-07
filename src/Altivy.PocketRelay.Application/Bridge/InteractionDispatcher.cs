@@ -68,6 +68,6 @@ internal sealed partial class InteractionDispatcher(
     [LoggerMessage(EventId = 2001, Level = LogLevel.Information, Message = "Relay iniciado (DryRun={DryRun}, agentes: {Agents}, canais: {Channels}).")]
     private partial void LogStarting(bool dryRun, string agents, string channels);
 
-    [LoggerMessage(EventId = 2002, Level = LogLevel.Warning, Message = "Relay:Sources e o nome antigo; renomeie para Relay:Agents (RELAY_Relay__Agents__N__...).")]
+    [LoggerMessage(EventId = 2005, Level = LogLevel.Warning, Message = "Relay:Sources e o nome antigo; renomeie para Relay:Agents (RELAY_Relay__Agents__N__...).")]
     private partial void LogLegacySources();
 }

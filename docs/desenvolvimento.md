@@ -44,7 +44,8 @@ Releases saem por release-please (Conventional Commits), com candidata `rc` acei
 estável:
 
 - [estratégia de release](estrategia-de-release.md) e [integridade](release-integrity.md);
-- runbooks de [release](runbooks/release.md) e de [candidata](runbooks/release-preview.md).
+- runbooks de [release](runbooks/release.md) e de [candidata](runbooks/release-preview.md);
+- [runbook de operação](runbooks/operacao.md) (incidentes do Relay instalado).
 
 ## Decisões e planos
 

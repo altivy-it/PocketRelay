@@ -3,6 +3,7 @@ using Altivy.PocketRelay.Application.Bridge;
 using Altivy.PocketRelay.Application.Channels;
 using Altivy.PocketRelay.Application.Configuration;
 using Altivy.PocketRelay.Application.Conversation;
+using Altivy.PocketRelay.Application.Health;
 using Altivy.PocketRelay.Application.Identity;
 using Altivy.PocketRelay.Application.Presence;
 using Altivy.PocketRelay.Application.Sessions;
@@ -29,7 +30,8 @@ internal sealed partial class ConversationRouter(
     IPresenceState presence,
     TimeProvider timeProvider,
     IOptions<RelayOptions> options,
-    ILogger<ConversationRouter> logger) : BackgroundService
+    ILogger<ConversationRouter> logger,
+    RelayMetrics? metrics = null) : BackgroundService
 {
     private readonly SessionOptions _sessions = options.Value.Sessions;
     private readonly ILogger<ConversationRouter> _logger = logger;
@@ -49,9 +51,11 @@ internal sealed partial class ConversationRouter(
             else
                 LogUnauthorized(input.Channel, IdentityRegistry.ShortId(input.Sender));
 
+            CountMessage(input, "unauthorized");
             return;
         }
 
+        CountMessage(input, command is null ? "forwarded" : "command");
         if (command is null)
             await ForwardAsync(input, CommandParser.MessageText(input.Text), cancellationToken);
         else
@@ -69,6 +73,7 @@ internal sealed partial class ConversationRouter(
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
                 LogInputFailed(exception.GetType().Name);
+                CountMessage(input, "failed");
                 await ReplyAsync(input, "Falha ao processar a mensagem; veja o log do Relay.", string.Empty, cancellationToken);
             }
         }
@@ -129,9 +134,16 @@ internal sealed partial class ConversationRouter(
             return;
 
         var delivery = await channel.SendAsync(new RelayNotice(sessionId, Now, text), input.ConversationId, cancellationToken);
+        CountDelivery(input.Channel, delivery);
         if (delivery is ChannelDelivery.Unavailable or ChannelDelivery.Unsupported)
             LogDeliveryFailed(input.Channel, delivery);
     }
 
     private DateTimeOffset Now => timeProvider.GetUtcNow();
+
+    private void CountMessage(ChannelInput input, string result) =>
+        metrics?.Message(input.Channel, result);
+
+    private void CountDelivery(string channel, ChannelDelivery delivery) =>
+        metrics?.Delivery(channel, delivery.ToString().ToLowerInvariant());
 }

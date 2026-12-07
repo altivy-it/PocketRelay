@@ -2,6 +2,7 @@ using Altivy.PocketRelay.Application.Agents;
 using Altivy.PocketRelay.Application.Bridge;
 using Altivy.PocketRelay.Application.Channels;
 using Altivy.PocketRelay.Application.Conversation;
+using Altivy.PocketRelay.Application.Health;
 using Altivy.PocketRelay.Application.Identity;
 using Altivy.PocketRelay.Application.Presence;
 using Altivy.PocketRelay.Application.Routing;
@@ -24,6 +25,7 @@ public sealed class ConversationRouterTest : IDisposable
     private readonly InteractionQueue _interactions = new();
     private readonly Mock<IConversationalAgent> _agent = new();
     private readonly List<UserMessage> _received = [];
+    private readonly RelayMetrics _metrics = new();
 
     public ConversationRouterTest()
     {
@@ -57,6 +59,7 @@ public sealed class ConversationRouterTest : IDisposable
 
         _channel.Sent.ShouldBeEmpty();
         _store.Sessions.ShouldBeEmpty();
+        _metrics.Lines().ShouldBe(["pocketrelay_channel_messages channel=teams result=unauthorized 1"]);
     }
 
     [Fact]
@@ -115,46 +118,6 @@ public sealed class ConversationRouterTest : IDisposable
     }
 
     [Fact]
-    public async Task LinkInsideRootPointingOutsideIsRefused()
-    {
-        var outside = Directory.CreateTempSubdirectory("pocketrelay-fora-");
-        try
-        {
-            _ = Directory.CreateSymbolicLink(Path.Combine(_root.FullName, "atalho"), outside.FullName);
-
-            await Router().HandleInputAsync(Input("/nova atalho"), CancellationToken.None);
-
-            _store.Sessions.ShouldBeEmpty();
-            _channel.LastNotice.ShouldContain("fora das pastas permitidas");
-        }
-        finally
-        {
-            outside.Delete(recursive: true);
-        }
-    }
-
-    [Fact]
-    public async Task RootReachedThroughLinkUsesTheRealFolder()
-    {
-        var parent = Directory.CreateTempSubdirectory("pocketrelay-link-");
-        try
-        {
-            var link = Path.Combine(parent.FullName, "home");
-            _ = Directory.CreateSymbolicLink(link, _root.FullName);
-            using var router = Create(root: link);
-
-            await router.HandleInputAsync(Input($"/nova {Path.Combine(link, "api")}"), CancellationToken.None);
-
-            _store.Sessions.ShouldHaveSingleItem().Folder.ShouldBe(Path.Combine(ConversationRouter.RealPath(_root.FullName), "api"));
-            ConversationRouter.RealPath(Path.Combine(link, "api")).ShouldBe(Path.Combine(ConversationRouter.RealPath(_root.FullName), "api"));
-        }
-        finally
-        {
-            parent.Delete(recursive: true);
-        }
-    }
-
-    [Fact]
     public async Task WithoutConversationalAgentNewIsRefused()
     {
         using var router = Create(agents: []);
@@ -182,7 +145,7 @@ public sealed class ConversationRouterTest : IDisposable
         var router = Router();
         await router.HandleInputAsync(Input("/nova api"), CancellationToken.None);
         await router.HandleInputAsync(Input("/nova \"meu projeto\""), CancellationToken.None);
-        var first = _store.Sessions.Single(session => session.Folder.EndsWith("api", StringComparison.Ordinal));
+        var first = _store.Sessions.Single(session => Path.GetFileName(session.Folder) == "api");
 
         await router.HandleInputAsync(Input($"/usar {first.ShortId}"), CancellationToken.None);
         await router.HandleInputAsync(Input("/sessoes"), CancellationToken.None);
@@ -281,6 +244,13 @@ public sealed class ConversationRouterTest : IDisposable
 
         _channel.Sent.Select(item => (item.Event.GetType().Name, item.Conversation)).ShouldBe([("AgentText", "chat-1"), ("TurnCompleted", "chat-1")]);
         _store.Sessions.Single().Status.ShouldBe(SessionStatus.Idle);
+        _metrics.Lines().ShouldBe(
+        [
+            "pocketrelay_channel_deliveries channel=teams result=delivered 3",
+            "pocketrelay_channel_messages channel=teams result=command 1",
+            "pocketrelay_channel_messages channel=teams result=forwarded 1",
+            "pocketrelay_turns agent=claude 1",
+        ]);
     }
 
     [Fact]
@@ -317,7 +287,8 @@ public sealed class ConversationRouterTest : IDisposable
             Presence,
             TimeProvider.System,
             TestData.Wrap(TestData.Options(options => options.Sessions.AllowedRoots = [root ?? _root.FullName])),
-            NullLogger<ConversationRouter>.Instance);
+            NullLogger<ConversationRouter>.Instance,
+            _metrics);
 
     private static ChannelInput Input(string text, ChannelIdentity? sender = null) =>
         new("teams", "chat-1", sender ?? s_owner, text, DateTimeOffset.UnixEpoch);

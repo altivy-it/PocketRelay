@@ -116,6 +116,8 @@ internal sealed class QuadletContainer(InstallLayout layout, IProcessRunner runn
         Line("HealthOnFailure=kill");
         Line("Notify=healthy");
         Line("LogDriver=k8s-file");
+        Line("# podman logs pocketrelay; o arquivo do container e limitado a 10 MB.");
+        Line("LogOpt=max-size=10m");
         Line(string.Empty);
         Line("[Service]");
         Line("Restart=always");

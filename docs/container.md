@@ -173,6 +173,7 @@ relay-compose down                     # parar
 relay-compose run --rm relay --novo-cartao   # diagnósticos: qualquer modo de operacao.md
 ```
 
+O log do container fica limitado a 10 MB (`LogOpt=max-size=10m` no Quadlet, `logging` no compose).
 Em Podman rootless com driver `journald`, `podman logs` pode vir vazio; use
 `--log-driver k8s-file` ou leia o journal com permissão. Backup, reinício e diagnóstico estão em
 [operacao.md](operacao.md).

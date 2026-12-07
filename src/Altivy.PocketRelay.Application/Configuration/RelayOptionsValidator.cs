@@ -150,12 +150,7 @@ internal sealed partial class RelayOptionsValidator : IValidateOptions<RelayOpti
         if (!string.IsNullOrWhiteSpace(options.Persistence.DatabaseFile) && !Path.IsPathRooted(options.Persistence.DatabaseFile))
             failures.Add("Persistence:DatabaseFile deve ser um caminho absoluto.");
 
-        if (!string.IsNullOrWhiteSpace(options.Health.File) && !Path.IsPathRooted(options.Health.File))
-            failures.Add("Health:File deve ser um caminho absoluto.");
-
-        if (options.Health.Interval < TimeSpan.FromSeconds(5) || options.Health.Interval > TimeSpan.FromMinutes(5))
-            failures.Add("Health:Interval deve ficar entre 5 segundos e 5 minutos.");
-
+        ValidateOperation(options, failures);
         if (options.Cards.Continuation && !options.Workflow.InfoBranch)
             failures.Add("Cards:Continuation exige Workflow:InfoBranch=true (ramo relay.kind=info no Workflow).");
 
@@ -176,6 +171,22 @@ internal sealed partial class RelayOptionsValidator : IValidateOptions<RelayOpti
 
         if (options.Sessions.AllowedRoots.Any(root => !Path.IsPathRooted(root)))
             failures.Add("Sessions:AllowedRoots deve conter somente caminhos absolutos.");
+    }
+
+    /// <summary>Saúde e log do serviço (S7-01, S7-02).</summary>
+    private static void ValidateOperation(RelayOptions options, List<string> failures)
+    {
+        if (!string.IsNullOrWhiteSpace(options.Health.File) && !Path.IsPathRooted(options.Health.File))
+            failures.Add("Health:File deve ser um caminho absoluto.");
+
+        if (options.Health.Interval < TimeSpan.FromSeconds(5) || options.Health.Interval > TimeSpan.FromMinutes(5))
+            failures.Add("Health:Interval deve ficar entre 5 segundos e 5 minutos.");
+
+        if (!string.IsNullOrWhiteSpace(options.Logs.File) && !Path.IsPathRooted(options.Logs.File))
+            failures.Add("Logs:File deve ser um caminho absoluto.");
+
+        if (options.Logs.MaxBytes < 1024 * 1024 || options.Logs.Keep is < 1 or > 20)
+            failures.Add("Logs:MaxBytes deve ser de ao menos 1 MiB e Logs:Keep entre 1 e 20.");
     }
 
     private static void ValidateWorkflow(WorkflowOptions workflow, List<string> failures)

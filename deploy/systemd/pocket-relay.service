@@ -32,6 +32,8 @@ TimeoutStopSec=30
 Restart=on-failure
 RestartSec=10
 # Log em arquivo privado: o journal do usuario nem sempre e legivel sem o grupo systemd-journal.
+# O Relay acha este arquivo pela saida padrao, o mantem com 0600 e o roda acima de 10 MiB
+# (relay.log.1 a .3; Relay:Logs).
 StandardOutput=append:%h/.local/state/pocketrelay/relay.log
 StandardError=append:%h/.local/state/pocketrelay/relay.log
 
