@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.6.0](https://github.com/altivy-it/PocketRelay/compare/v0.5.0...v0.6.0) (2026-12-07)
+
+
+### Adicionado
+
+* **claude-hooks:** conversa pelo canal com sessões abertas no terminal via channels (S3-10) ([#19](https://github.com/altivy-it/PocketRelay/issues/19)) ([dc2a59d](https://github.com/altivy-it/PocketRelay/commit/dc2a59daf285a40ed8ab0bb3740598cf95e6c391))
+
+
+### Corrigido
+
+* **agent-host:** responder ao ping do Agent Host para a conexão não cair a cada 95 s ([#21](https://github.com/altivy-it/PocketRelay/issues/21)) ([66b1d77](https://github.com/altivy-it/PocketRelay/commit/66b1d774c4783028766527039e5b923813a5cbfd))
+
 ## [0.5.0](https://github.com/altivy-it/PocketRelay/compare/v0.4.0...v0.5.0) (2026-12-02)
 
 
