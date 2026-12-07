@@ -23,13 +23,17 @@ internal sealed partial class ConversationRouter
             case UserMessage:
                 return;
             case SessionStateChanged state:
-                await UpdateSessionAsync(state.SessionId, session => session with { Status = state.Status, Owner = state.Owner }, cancellationToken);
+                _ = await UpdateSessionAsync(state.SessionId, session => session with { Status = state.Status, Owner = state.Owner }, cancellationToken);
                 break;
             case TurnCompleted turn:
-                await UpdateSessionAsync(
+                var turnSession = await UpdateSessionAsync(
                     turn.SessionId,
                     session => session.Status == SessionStatus.Busy ? session with { Status = SessionStatus.Idle } : session,
                     cancellationToken);
+                metrics?.Turn(turnSession?.Agent ?? "unknown");
+                break;
+            case AgentError error when metrics is not null:
+                metrics.AgentError((await store.GetAsync(error.SessionId, cancellationToken))?.Agent ?? "unknown");
                 break;
             default:
                 break;
@@ -59,6 +63,7 @@ internal sealed partial class ConversationRouter
         if (conversationEvent is TerminalNotice && channels.Default is { } primary)
         {
             var sent = await primary.SendAsync(conversationEvent, ChannelConversations.Primary, cancellationToken);
+            CountDelivery(primary.Name, sent);
             if (sent is ChannelDelivery.Unavailable)
                 LogDeliveryFailed(primary.Name, sent);
 
@@ -71,18 +76,22 @@ internal sealed partial class ConversationRouter
                 continue;
 
             var delivery = await channel.SendAsync(conversationEvent, binding.ConversationId, cancellationToken);
+            CountDelivery(binding.Channel, delivery);
             if (delivery is ChannelDelivery.Unavailable)
                 LogDeliveryFailed(binding.Channel, delivery);
         }
     }
 
-    private async Task UpdateSessionAsync(string sessionId, Func<AgentSession, AgentSession> change, CancellationToken cancellationToken)
+    /// <summary>Aplica a mudança à sessão e devolve a sessão (antes da mudança), ou <see langword="null"/> se não existir.</summary>
+    private async Task<AgentSession?> UpdateSessionAsync(string sessionId, Func<AgentSession, AgentSession> change, CancellationToken cancellationToken)
     {
         if (await store.GetAsync(sessionId, cancellationToken) is not { } session)
-            return;
+            return null;
 
         var updated = change(session);
         if (updated != session)
             await store.SaveAsync(updated with { UpdatedAt = Now }, cancellationToken);
+
+        return session;
     }
 }

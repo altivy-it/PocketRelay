@@ -83,6 +83,7 @@ internal static class PocketRelayServiceRegistration
             .ConfigurePrimaryHttpMessageHandler((handler, _) => DisableRedirects(handler));
 
         _ = services.AddSingleton(TimeProvider.System);
+        _ = services.AddSingleton<RelayMetrics>();
         _ = services.AddSingleton<HealthRegistry>();
         _ = services.AddSingleton<IHealthReporter>(provider => provider.GetRequiredService<HealthRegistry>());
         _ = services.AddSingleton<ISecretFileReader, SecretFileReader>();

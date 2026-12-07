@@ -158,7 +158,7 @@ public sealed class HealthTest : IDisposable
         [new HealthEntry("database", HealthState.Healthy, "ok", s_now), new HealthEntry("teams", teams, "Workflow fora", s_now)]);
 
     private static HealthWorker Worker(HealthRegistry registry, IChannelStateStore store, RecordingNotifier notifier, string file) =>
-        new(registry, store, notifier, Mock.Of<IHostApplicationLifetime>(), TimeProvider.System,
+        new(registry, new RelayMetrics(), store, notifier, Mock.Of<IHostApplicationLifetime>(), TimeProvider.System,
             TestData.Wrap(TestData.Options(options => options.Health.File = file)), NullLogger<HealthWorker>.Instance);
 
     private sealed class RecordingNotifier : ISystemdNotifier

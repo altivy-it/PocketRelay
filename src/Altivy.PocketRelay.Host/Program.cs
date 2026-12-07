@@ -18,6 +18,9 @@ if (!OperatingSystem.IsWindows() && SetupCommands.IsRequested(args))
 if (!OperatingSystem.IsWindows() && HealthCommand.IsRequested(args))
     return await HealthCommand.RunAsync(args, Console.Out, TimeProvider.System);
 
+if (!OperatingSystem.IsWindows() && MetricsCommand.IsRequested(args))
+    return await MetricsCommand.RunAsync(args, Console.Out, TimeProvider.System);
+
 if (ChatDiscoveryCommand.IsRequested(args))
     return await ChatDiscoveryCommand.RunAsync(args, Console.Out, Console.Error, CancellationToken.None);
 

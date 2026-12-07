@@ -377,7 +377,23 @@ As fases 0 e 1 (diagnósticos, Teams Workflow e conector do Agent Host) foram co
     - o Copilot fez um turno real pelo container, com permissão recusada;
     - o socket dos hooks respondeu ao cliente do host;
     - com `SIGSTOP` no container, o healthcheck o matou e o systemd o subiu de novo.
-- [ ] S7-02 Métricas e logs sem conteúdo; runbook.
+- [x] S7-02 Métricas e logs sem conteúdo; runbook.
+  - 2026-12-07: log em uma linha por evento, com data e hora UTC (JSON opcional). O `relay.log` do
+    serviço fica com `0600` e roda acima de 10 MiB, em modo `copytruncate`. O arquivo é achado pela
+    saída padrão, então vale também para unidades geradas pelo Ansible. No container, o log é
+    limitado a 10 MB.
+  - Contadores sem conteúdo: mensagens por resultado, entregas, turnos e erros por agente, pedidos
+    por resultado e quedas de componente. O worker de saúde os grava no `health.json`, e
+    `--metrics` os imprime no formato do Prometheus, sem abrir portas.
+  - Um teste confere os campos de todas as mensagens de log contra uma lista permitida e acusa
+    `EventId` repetido (havia um: 2002). Os testes passaram a isolar o `XDG_STATE_HOME`: um host
+    completo subido pela suíte gravava o `health.json` real.
+  - Runbook de operação (`docs/runbooks/operacao.md`): triagem, sintomas e coleta de dados.
+  - Homologado no tux-lab com o build AOT da branch e cópia do banco:
+    - log com data e hora;
+    - `relay.log` de 1,1 MB e `0644` rodado para `.1`, os dois com `0600`;
+    - `--health` e `--metrics` com os quatro componentes saudáveis;
+    - formato JSON conferido.
 - [ ] S7-03 Multiusuário (identidades e sessões separadas por usuário do host).
 - [x] S7-04 Empacotamento e licença do produto.
   - 2026-12-02: licença MIT; releases com pacote Native AOT `linux-x64`/`linux-arm64`, SBOM SPDX,

@@ -3,6 +3,7 @@ using System.Text;
 using Altivy.PocketRelay.Application.Agents;
 using Altivy.PocketRelay.Application.Channels;
 using Altivy.PocketRelay.Application.Configuration;
+using Altivy.PocketRelay.Application.Health;
 using Altivy.PocketRelay.Application.Interactions;
 using Altivy.PocketRelay.Application.Security;
 using Altivy.PocketRelay.Domain.Interactions;
@@ -20,7 +21,8 @@ internal sealed partial class InteractionCoordinator(
     IAgentCatalog agents,
     IChannelCatalog channels,
     IOptions<RelayOptions> options,
-    ILogger<InteractionCoordinator> logger) : IInteractionBridge
+    ILogger<InteractionCoordinator> logger,
+    RelayMetrics? metrics = null) : IInteractionBridge
 {
     private readonly RelayOptions _options = options.Value;
     private readonly ILogger<InteractionCoordinator> _logger = logger;
@@ -28,6 +30,7 @@ internal sealed partial class InteractionCoordinator(
     public async Task<InteractionOutcome> ProcessAsync(PendingInteraction interaction, CancellationToken cancellationToken)
     {
         var outcome = await RunAsync(interaction, cancellationToken);
+        metrics?.Request(interaction.Kind.ToString().ToLowerInvariant(), interaction.Origin.Source, outcome.ToString().ToLowerInvariant());
         if (_logger.IsEnabled(LogLevel.Information))
         {
             var fingerprint = Fingerprint(interaction.Key);

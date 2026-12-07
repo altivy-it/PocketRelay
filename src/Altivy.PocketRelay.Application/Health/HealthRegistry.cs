@@ -33,13 +33,28 @@ internal interface IHealthReporter
     void Remove(string component);
 }
 
-/// <summary>Estados informados pelos componentes, em memória.</summary>
-internal sealed class HealthRegistry(TimeProvider timeProvider) : IHealthReporter
+/// <summary>
+/// Estados informados pelos componentes, em memória. Cada passagem de saudável para degradado ou
+/// com problema conta em <see cref="RelayMetrics.ComponentFailures"/>, pelo tipo do componente
+/// (a parte antes de <c>:</c>, sem o id da sessão).
+/// </summary>
+internal sealed class HealthRegistry(TimeProvider timeProvider, RelayMetrics? metrics = null) : IHealthReporter
 {
     private readonly ConcurrentDictionary<string, HealthEntry> _entries = new(StringComparer.Ordinal);
+    private readonly Lock _gate = new();
 
-    public void Report(string component, HealthState state, string detail) =>
-        _entries[component] = new HealthEntry(component, state, detail, timeProvider.GetUtcNow());
+    public void Report(string component, HealthState state, string detail)
+    {
+        bool failed;
+        lock (_gate)
+        {
+            failed = state != HealthState.Healthy && (!_entries.TryGetValue(component, out var previous) || previous.State == HealthState.Healthy);
+            _entries[component] = new HealthEntry(component, state, detail, timeProvider.GetUtcNow());
+        }
+
+        if (failed)
+            metrics?.ComponentFailed(component);
+    }
 
     public void Remove(string component) => _ = _entries.TryRemove(component, out _);
 

@@ -13,7 +13,17 @@ namespace Altivy.PocketRelay.Host.Health;
 /// <param name="Interval">Intervalo entre gravações; o arquivo vale por três intervalos.</param>
 /// <param name="Stopped">O Relay foi encerrado e gravou o estado final.</param>
 /// <param name="Components">Estados dos componentes.</param>
-internal sealed record HealthReport(string Version, int ProcessId, DateTimeOffset At, TimeSpan Interval, bool Stopped, IReadOnlyList<HealthEntry> Components)
+/// <param name="StartedAt">Início do Relay; os contadores valem desde então.</param>
+/// <param name="Metrics">Contadores de operação (<see cref="RelayMetrics"/>).</param>
+internal sealed record HealthReport(
+    string Version,
+    int ProcessId,
+    DateTimeOffset At,
+    TimeSpan Interval,
+    bool Stopped,
+    IReadOnlyList<HealthEntry> Components,
+    DateTimeOffset? StartedAt = null,
+    IReadOnlyList<MetricSample>? Metrics = null)
 {
     /// <summary>O pior estado entre os componentes.</summary>
     public HealthState State => HealthRegistry.Overall(Components);
@@ -44,7 +54,17 @@ internal static class HealthFile
             });
         }
 
-        return new JsonObject
+        var metrics = new JsonArray();
+        foreach (var sample in report.Metrics ?? [])
+        {
+            var labels = new JsonObject();
+            foreach (var label in sample.Labels)
+                labels[label.Key] = label.Value;
+
+            metrics.Add((JsonNode)new JsonObject { ["name"] = sample.Name, ["labels"] = labels, ["value"] = sample.Value });
+        }
+
+        var root = new JsonObject
         {
             ["schemaVersion"] = SchemaVersion,
             ["version"] = report.Version,
@@ -53,7 +73,12 @@ internal static class HealthFile
             ["intervalSeconds"] = (int)report.Interval.TotalSeconds,
             ["state"] = report.Stopped ? "stopped" : Name(report.State),
             ["components"] = components,
-        }.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n";
+            ["metrics"] = metrics,
+        };
+        if (report.StartedAt is { } startedAt)
+            root["startedAt"] = startedAt.ToString("O", CultureInfo.InvariantCulture);
+
+        return root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n";
     }
 
     /// <summary>Lê o arquivo; <see langword="null"/> quando não existe ou não é um estado válido.</summary>
@@ -86,9 +111,24 @@ internal static class HealthFile
                 }
             }
 
+            var metrics = new List<MetricSample>();
+            if (root["metrics"] is JsonArray samples)
+            {
+                foreach (var item in samples.OfType<JsonObject>())
+                {
+                    if (Text(item, "name") is not { } name || Number(item, "value") is not { } value)
+                        continue;
+
+                    var labels = item["labels"] is JsonObject labelObject
+                        ? labelObject.Select(pair => KeyValuePair.Create(pair.Key, pair.Value is JsonValue text && text.TryGetValue<string>(out var label) ? label : string.Empty)).ToList()
+                        : [];
+                    metrics.Add(new MetricSample(name, labels, value));
+                }
+            }
+
             return Time(root, "at") is { } at
                 ? new HealthReport(Text(root, "version") ?? "?", (int)(Number(root, "pid") ?? 0), at, TimeSpan.FromSeconds(Number(root, "intervalSeconds") ?? 15),
-                    Text(root, "state") == "stopped", components)
+                    Text(root, "state") == "stopped", components, Time(root, "startedAt"), metrics)
                 : null;
         }
         catch (Exception exception) when (exception is JsonException or InvalidOperationException or FormatException)
