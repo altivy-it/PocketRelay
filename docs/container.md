@@ -16,12 +16,15 @@ Fora isso, o container roda com o seu UID/GID, filesystem somente leitura, `cap_
 `no-new-privileges` e sem relabel SELinux das pastas do usuário.
 
 > **Atalho:** o assistente da [instalação guiada](instalacao.md#instalação-guiada-recomendado),
-> no modo `container`, grava o `container.env`, mostra a função `relay-compose` e sobe o
-> container. Os passos abaixo são o mesmo processo, feito à mão.
+> no modo `container`, grava o `container.env`, monta a imagem e inicia o Relay. Com **Podman 5+**
+> e systemd de usuário ele instala o [serviço Quadlet](#serviço-quadlet-podman-5-recomendado)
+> (início no boot, healthcheck e reinício automático); com Docker ou Podman 4, usa o compose e
+> mostra a função `relay-compose`. Os passos 4 a 7 abaixo são o caminho do compose, feito à mão.
 
 ## Requisitos
 
-- Linux x64 ou arm64 com **Podman 4+** (rootless, recomendado) ou **Docker 24+**, com `compose`.
+- Linux x64 ou arm64 com **Podman 5+** (rootless, recomendado: vira o serviço Quadlet) ou
+  **Docker 24+** com `compose` (o Podman 4 também usa o compose).
 - **Claude Code instalado no host** (instalação nativa, binário único) e autenticado pelo
   usuário. O container usa esse binário e essas credenciais; o contrato stream-json foi
   validado com a versão **2.1.332**.
@@ -110,10 +113,44 @@ Em segundos o cartão de composição aparece no chat do Teams. Envie `/ajuda`.
 
 ## 7. Iniciar junto com o servidor
 
-- **Podman rootless:** habilite o reinício de containers do usuário e o linger, para subir
-  sem login: `systemctl --user enable --now podman-restart.service` e
-  `loginctl enable-linger "$USER"`.
+- **Podman 5+ com Quadlet:** o `pocketrelay.service` já sobe no boot; falta só o linger, para
+  subir sem login: `loginctl enable-linger "$USER"`.
+- **Podman com compose:** habilite o reinício de containers do usuário e o linger:
+  `systemctl --user enable --now podman-restart.service` e `loginctl enable-linger "$USER"`.
 - **Docker:** o `restart: unless-stopped` do compose basta.
+
+## Serviço Quadlet (Podman 5+, recomendado)
+
+Com Podman 5 ou mais novo, o `pocket-relay setup` (modo `container`) gera
+`~/.config/containers/systemd/pocketrelay.container` a partir do `container.env`. O systemd
+transforma esse arquivo no serviço de usuário **`pocketrelay.service`**:
+
+- **início no boot** (com o linger, que o assistente tenta ligar) e **`Restart=always`**;
+- **healthcheck**: a cada 30 s o Podman roda `--health` dentro do container (veja
+  [saúde](operacao.md#saúde-e-reinício-automático)). Depois de 1 min de tolerância na partida, três
+  falhas seguidas matam o container e o systemd o sobe de novo;
+- **pronto só quando saudável** (`Notify=healthy`): `systemctl --user start` e o `upgrade` só
+  concluem depois do primeiro healthcheck aprovado. Se a versão nova não ficar saudável, o
+  `upgrade` volta sozinho para a anterior;
+- **todos os conectores**: Claude Code e modo ausente (socket dos hooks), Copilot CLI (`acp`,
+  binário e `~/.copilot` do host, quando o agente está ligado), Agent Host do VS Code (rede do
+  host) e o canal Teams.
+
+O arquivo é regerado a cada `upgrade` e `rollback`, que também montam a imagem
+`localhost/pocketrelay:<versão>` da versão ativa: personalize pelo `container.env` (por exemplo,
+`RELAY_BASE_IMAGE`), não editando o `.container`.
+
+```bash
+systemctl --user status pocketrelay.service    # estado do serviço
+podman healthcheck run pocketrelay && echo ok  # roda o healthcheck agora
+podman exec pocketrelay /opt/pocketrelay/Altivy.PocketRelay.Host --health   # estado de cada componente
+podman logs -f pocketrelay                     # log
+systemctl --user restart pocketrelay.service   # depois de editar o relay.env
+pocket-relay doctor                            # tudo, inclusive a saúde
+```
+
+Para trocar uma instalação feita com o compose pelo Quadlet: `relay-compose down` e rode o
+`pocket-relay setup` de novo, no modo `container`.
 
 ## O que o container monta
 
@@ -124,6 +161,8 @@ Em segundos o cartão de composição aparece no chat do Teams. Envie `/ajuda`.
 | `RELAY_PROJECTS_DIR` | mesmo caminho | pastas das sessões (o agente lê e grava aqui) |
 | `RELAY_CLAUDE_DIR` | mesmo caminho (`CLAUDE_CONFIG_DIR`) | credenciais e conversas, compartilhadas com o terminal |
 | `RELAY_CLAUDE_BIN` | `/usr/local/bin/claude`, somente leitura | CLI do Claude Code do host (sem autoatualização) |
+| `RELAY_HOOKS_DIR` (opcional) | `/run/pocketrelay` | socket do [modo ausente](#sessões-abertas-no-terminal) |
+| `RELAY_COPILOT_BIN` / `RELAY_COPILOT_DIR` (opcional) | `/usr/local/bin/copilot`, somente leitura, e `$HOME/.copilot` do container | Copilot CLI do host e o login e as sessões dele |
 
 ## Operação
 
@@ -161,9 +200,24 @@ install -d -m 700 "$XDG_RUNTIME_DIR/pocketrelay"
 echo "RELAY_HOOKS_DIR=$XDG_RUNTIME_DIR/pocketrelay" >> ~/.config/relay/container.env
 ```
 
-e acrescente `-f container/compose.hooks.yaml` à função `relay-compose`. O cliente vem no mesmo
+e acrescente `-f container/compose.hooks.yaml` à função `relay-compose` (o Quadlet monta o socket
+sozinho quando `RELAY_HOOKS_DIR` está no `container.env`). O cliente vem no mesmo
 pacote (`~/.local/lib/pocketrelay/current/pocket-relay-hook`) e não precisa de instalação: é
 apontado no `~/.claude/settings.json`.
+
+## Copilot CLI no container
+
+O agente `acp` com `copilot --acp` usa o binário e a pasta `~/.copilot` do host (login e sessões,
+compartilhados com o terminal). O assistente preenche as variáveis quando o agente está ligado;
+à mão:
+
+```bash
+echo "RELAY_COPILOT_BIN=$(readlink -f "$(command -v copilot)")" >> ~/.config/relay/container.env
+echo "RELAY_COPILOT_DIR=$HOME/.copilot" >> ~/.config/relay/container.env
+```
+
+No compose, acrescente `-f container/compose.copilot.yaml` à função `relay-compose`; o Quadlet
+monta os dois sozinho.
 
 ## Ferramentas do agente
 

@@ -26,7 +26,7 @@ public sealed class PocketRelayServiceRegistrationTest
         using var provider = builder.Services.BuildServiceProvider();
 
         var hosted = builder.Services.Where(item => item.ServiceType == typeof(IHostedService)).Select(item => item.ImplementationType);
-        hosted.ShouldBe([typeof(InteractionDispatcher), typeof(ConversationRouter), typeof(TeamsComposerService), typeof(AgentHostWorker), typeof(AgentHostChatRecovery), typeof(HookSocketServer), typeof(IdentityLoader)], ignoreOrder: true);
+        hosted.ShouldBe([typeof(InteractionDispatcher), typeof(ConversationRouter), typeof(TeamsComposerService), typeof(AgentHostWorker), typeof(AgentHostChatRecovery), typeof(HookSocketServer), typeof(IdentityLoader), typeof(Altivy.PocketRelay.Host.Health.HealthWorker)], ignoreOrder: true);
         var handlers = provider.GetRequiredService<IHttpMessageHandlerFactory>().CreateHandler(WorkflowWebhookClient.HttpClientName);
         FindPrimary(handlers).AllowAutoRedirect.ShouldBeFalse();
     }

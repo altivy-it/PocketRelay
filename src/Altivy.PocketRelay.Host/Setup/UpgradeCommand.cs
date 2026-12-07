@@ -110,6 +110,17 @@ internal static class UpgradeCommand
             return started;
         }
 
+        if (context.Quadlet.IsInstalled)
+        {
+            var (started, error) = await context.Quadlet.DeployAsync(version, cancellationToken);
+            if (!started)
+                await context.Error.WriteLineAsync(error);
+            else
+                await context.Output.WriteLineAsync($"Container reiniciado com a versão {version} ({QuadletContainer.UnitName}, saudável).");
+
+            return started;
+        }
+
         if (context.Container.IsConfigured)
         {
             var env = EnvFile.Load(context.Layout.ContainerEnv);
@@ -154,7 +165,12 @@ internal static class UninstallCommand
             await output.WriteLineAsync($"Serviço {InstallLayout.UnitName} parado e removido.");
         }
 
-        if (context.Container.IsConfigured && context.Container.Engine() is not null && layout.CurrentDirectory() is not null)
+        if (context.Quadlet.IsInstalled)
+        {
+            await context.Quadlet.RemoveAsync(cancellationToken);
+            await output.WriteLineAsync($"Serviço {QuadletContainer.UnitName} parado e Quadlet removido (a imagem local fica; remova com podman rmi).");
+        }
+        else if (context.Container.IsConfigured && context.Container.Engine() is not null && layout.CurrentDirectory() is not null)
         {
             _ = await context.Container.RunAsync(cancellationToken, "down");
             await output.WriteLineAsync("Container pocketrelay removido (a imagem local fica; remova com podman/docker rmi).");

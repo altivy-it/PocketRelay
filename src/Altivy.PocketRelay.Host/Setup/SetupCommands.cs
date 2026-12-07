@@ -19,6 +19,8 @@ internal sealed record SetupContext(
 
     public ContainerCompose Container => new(Layout, Runner);
 
+    public QuadletContainer Quadlet => new(Layout, Runner);
+
     public PackageInstaller Installer => new(Layout, Releases, Runner, Output);
 
     /// <summary>Prazo para o serviço registrar <c>Relay iniciado</c> depois de iniciar ou reiniciar.</summary>

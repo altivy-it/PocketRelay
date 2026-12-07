@@ -3,6 +3,7 @@ using Altivy.PocketRelay.Agents.AgentHost.Discovery;
 using Altivy.PocketRelay.Application.Agents;
 using Altivy.PocketRelay.Application.Configuration;
 using Altivy.PocketRelay.Application.Conversation;
+using Altivy.PocketRelay.Application.Health;
 using Altivy.PocketRelay.Domain.Conversation;
 using Altivy.PocketRelay.Domain.Interactions;
 using Altivy.PocketRelay.Domain.Sessions;
@@ -35,11 +36,12 @@ internal sealed partial class AgentHostConnector : IAttachableAgent, IInteractio
         IConversationBus bus,
         TimeProvider timeProvider,
         IOptions<RelayOptions> options,
-        ILoggerFactory loggers)
+        ILoggerFactory loggers,
+        IHealthReporter? health = null)
     {
         _fixedChat = fixedChat;
         _discovery = discovery;
-        _runtime = new AgentHostRuntime(connections, secrets, bus, timeProvider, options.Value.AgentHost, loggers);
+        _runtime = new AgentHostRuntime(connections, secrets, bus, timeProvider, options.Value.AgentHost, loggers, health);
         _logger = loggers.CreateLogger<AgentHostConnector>();
     }
 

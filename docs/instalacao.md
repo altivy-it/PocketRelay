@@ -69,8 +69,9 @@ O assistente:
   existir configuração, ela só é trocada se você pedir, com cópia de segurança;
 - valida com o mesmo validador do serviço e, se você quiser, envia um cartão de teste ao Teams
   e prova o Claude Code numa pasta;
-- instala e inicia o serviço (ou monta e sobe o container), espera `Relay iniciado` no log e
-  tenta ligar o linger;
+- instala e inicia o serviço (ou monta a imagem e inicia o [serviço Quadlet](container.md#serviço-quadlet-podman-5-recomendado),
+  ou sobe o compose), espera o Relay iniciar e tenta ligar o linger. O serviço avisa o systemd
+  quando está pronto e é reiniciado se travar ([saúde](operacao.md#saúde-e-reinício-automático));
 - cria o comando `~/.local/bin/pocket-relay` e, com o modo ausente, o `pocket-relay-hook` e os
   hooks no `~/.claude/settings.json`, sem apagar os seus.
 

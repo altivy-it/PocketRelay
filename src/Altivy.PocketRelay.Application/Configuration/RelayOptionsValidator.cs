@@ -150,6 +150,12 @@ internal sealed partial class RelayOptionsValidator : IValidateOptions<RelayOpti
         if (!string.IsNullOrWhiteSpace(options.Persistence.DatabaseFile) && !Path.IsPathRooted(options.Persistence.DatabaseFile))
             failures.Add("Persistence:DatabaseFile deve ser um caminho absoluto.");
 
+        if (!string.IsNullOrWhiteSpace(options.Health.File) && !Path.IsPathRooted(options.Health.File))
+            failures.Add("Health:File deve ser um caminho absoluto.");
+
+        if (options.Health.Interval < TimeSpan.FromSeconds(5) || options.Health.Interval > TimeSpan.FromMinutes(5))
+            failures.Add("Health:Interval deve ficar entre 5 segundos e 5 minutos.");
+
         if (options.Cards.Continuation && !options.Workflow.InfoBranch)
             failures.Add("Cards:Continuation exige Workflow:InfoBranch=true (ramo relay.kind=info no Workflow).");
 

@@ -42,6 +42,15 @@ internal sealed record InstallLayout(string Home, string PackageDirectory)
 
     public string UnitFile => Path.Combine(Home, ".config", "systemd", "user", UnitName);
 
+    /// <summary>Quadlet do container (gera o serviço <c>pocketrelay.service</c>).</summary>
+    public string QuadletFile => Path.Combine(Home, ".config", "containers", "systemd", QuadletContainer.FileName);
+
+    /// <summary>Estado de saúde do serviço nativo (o padrão de <c>Health:File</c> com o HOME do usuário).</summary>
+    public string ServiceHealthFile => Path.Combine(StateDirectory, "health.json");
+
+    /// <summary>Estado de saúde do container, gravado no volume de dados.</summary>
+    public string ContainerHealthFile => Path.Combine(DataDirectory, "health.json");
+
     public string BinDirectory => Path.Combine(Home, ".local", "bin");
 
     public string ClaudeSettings => Path.Combine(Home, ".claude", "settings.json");

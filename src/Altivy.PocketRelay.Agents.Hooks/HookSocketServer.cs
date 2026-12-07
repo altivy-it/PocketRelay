@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using Altivy.PocketRelay.Application.Configuration;
 using Altivy.PocketRelay.Application.Conversation;
+using Altivy.PocketRelay.Application.Health;
 using Altivy.PocketRelay.Application.Presence;
 using Microsoft.Extensions.Options;
 
@@ -53,7 +54,7 @@ internal sealed class TerminalHookSources : IDisposable
 /// Socket Unix dos hooks: pasta <c>0700</c>, socket <c>0600</c> e somente clientes do mesmo usuário
 /// (<c>SO_PEERCRED</c>). Uma linha JSON por conexão; a resposta sai quando a fonte decide.
 /// </summary>
-internal sealed partial class HookSocketServer(TerminalHookSources sources, ILogger<HookSocketServer> logger) : BackgroundService
+internal sealed partial class HookSocketServer(TerminalHookSources sources, ILogger<HookSocketServer> logger, IHealthReporter? health = null) : BackgroundService
 {
     private readonly ILogger<HookSocketServer> _logger = logger;
 
@@ -65,6 +66,7 @@ internal sealed partial class HookSocketServer(TerminalHookSources sources, ILog
 
         using var listener = Bind(sources.SocketPath);
         LogListening(sources.SocketPath);
+        health?.Report("hooks", HealthState.Healthy, "socket dos hooks do terminal aberto");
         try
         {
             while (!stoppingToken.IsCancellationRequested)

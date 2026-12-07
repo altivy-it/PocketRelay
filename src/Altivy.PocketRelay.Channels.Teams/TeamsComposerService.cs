@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Altivy.PocketRelay.Application.Channels;
 using Altivy.PocketRelay.Application.Configuration;
+using Altivy.PocketRelay.Application.Health;
 using Altivy.PocketRelay.Application.Json;
 using Altivy.PocketRelay.Application.Presence;
 using Altivy.PocketRelay.Application.Routing;
@@ -38,9 +39,11 @@ internal sealed partial class TeamsComposerService(
     IPresenceState presence,
     TimeProvider timeProvider,
     IOptions<RelayOptions> options,
-    ILogger<TeamsComposerService> logger) : BackgroundService
+    ILogger<TeamsComposerService> logger,
+    IHealthReporter? health = null) : BackgroundService
 {
     internal const string StateKey = "composer";
+    internal const string HealthComponent = "teams";
     private static readonly TimeSpan s_retryDelay = TimeSpan.FromMinutes(1);
 
     private readonly RelayOptions _options = options.Value;
@@ -85,7 +88,12 @@ internal sealed partial class TeamsComposerService(
     {
         var open = await LoadAsync(cancellationToken) ?? await PostAsync(cancellationToken);
         if (open is null)
+        {
+            health?.Report(HealthComponent, HealthState.Degraded, "o Workflow do Teams não aceitou o cartão de composição; nova tentativa em 1 min");
             return ComposerCycle.Failed;
+        }
+
+        health?.Report(HealthComponent, HealthState.Healthy, "cartão de composição aberto no Teams");
 
         // Antes de cada consulta, confere que este ainda é o cartão registrado: se o registro foi
         // descartado ou trocado, para de esperar por ele e publica um novo.
@@ -98,7 +106,7 @@ internal sealed partial class TeamsComposerService(
             WorkflowWaitStatus.Completed => await DeliverAsync(open, wait.Body!, cancellationToken),
             WorkflowWaitStatus.Expired => ComposerCycle.Expired,
             WorkflowWaitStatus.NoLongerPending => LogDiscarded(),
-            _ => ComposerCycle.Failed,
+            _ => ReportWaitFailed(),
         };
     }
 
@@ -111,6 +119,12 @@ internal sealed partial class TeamsComposerService(
 
     private async Task<bool> IsCurrentAsync(OpenComposer open, CancellationToken cancellationToken) =>
         await state.GetStateAsync(_channel, StateKey, cancellationToken) is { } saved && OpenComposer.FromJson(saved)?.Token == open.Token;
+
+    private ComposerCycle ReportWaitFailed()
+    {
+        health?.Report(HealthComponent, HealthState.Degraded, "falha ao consultar a resposta do cartão no Workflow do Teams; nova tentativa em 1 min");
+        return ComposerCycle.Failed;
+    }
 
     private ComposerCycle LogDiscarded()
     {
