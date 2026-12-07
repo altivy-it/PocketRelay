@@ -145,8 +145,10 @@ internal sealed class AhpWebSocketConnection : IAhpConnection
                 if (!result.EndOfMessage)
                     continue;
 
-                Route(buffer.WrittenMemory);
+                var reply = Route(buffer.WrittenMemory);
                 buffer.Clear();
+                if (reply is not null)
+                    await SendAsync(reply, cancellationToken);
             }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -163,22 +165,46 @@ internal sealed class AhpWebSocketConnection : IAhpConnection
         }
     }
 
-    private void Route(ReadOnlyMemory<byte> message)
+    /// <summary>Entrega respostas e notificações; devolve a resposta a uma requisição do host, quando houver.</summary>
+    private JsonObject? Route(ReadOnlyMemory<byte> message)
     {
         using var document = JsonDocument.Parse(message);
         var root = document.RootElement;
-        if (root.TryGetProperty("id", out var idElement) && idElement.ValueKind == JsonValueKind.Number)
+        var method = root.TryGetProperty("method", out var methodElement) && methodElement.ValueKind == JsonValueKind.String
+            ? methodElement.GetString()
+            : null;
+        if (root.TryGetProperty("id", out var idElement) && idElement.ValueKind is JsonValueKind.Number or JsonValueKind.String)
         {
-            CompleteRequest(idElement.GetInt64(), root);
-            return;
+            if (method is not null)
+                return ReplyToHost(JsonNode.Parse(idElement.GetRawText()), method);
+
+            if (idElement.TryGetInt64(out var id))
+                CompleteRequest(id, root);
+
+            return null;
         }
 
-        if (root.TryGetProperty("method", out var method) && method.ValueKind == JsonValueKind.String)
+        if (method is not null)
         {
             var parameters = root.TryGetProperty("params", out var value) ? value.Clone() : default;
-            _ = _notifications.Writer.TryWrite(new AhpNotification(method.GetString()!, parameters));
+            _ = _notifications.Writer.TryWrite(new AhpNotification(method, parameters));
         }
+
+        return null;
     }
+
+    /// <summary>
+    /// Responde às requisições que o host faz ao cliente: <c>ping</c> recebe resultado vazio (sem a
+    /// resposta o host fecha a conexão a cada 30 s); as demais, "método não encontrado".
+    /// </summary>
+    internal static JsonObject ReplyToHost(JsonNode? id, string method) => method == AhpProtocol.PingMethod
+        ? new JsonObject { ["jsonrpc"] = "2.0", ["id"] = id, ["result"] = new JsonObject() }
+        : new JsonObject
+        {
+            ["jsonrpc"] = "2.0",
+            ["id"] = id,
+            ["error"] = new JsonObject { ["code"] = -32601, ["message"] = $"Método {method} não suportado pelo Relay." },
+        };
 
     private void CompleteRequest(long id, JsonElement root)
     {
