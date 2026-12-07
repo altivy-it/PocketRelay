@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.7.0](https://github.com/altivy-it/PocketRelay/compare/v0.6.0...v0.7.0) (2026-12-07)
+
+
+### Adicionado
+
+* **operacao:** métricas e logs sem conteúdo, rotação do log e runbook de operação (S7-02) ([#23](https://github.com/altivy-it/PocketRelay/issues/23)) ([9a5d3ad](https://github.com/altivy-it/PocketRelay/commit/9a5d3ad83dc264a914be03662c4f0d78d00c0bda))
+* **operacao:** serviço Quadlet com todos os conectores, healthcheck e watchdog (S7-01) ([#22](https://github.com/altivy-it/PocketRelay/issues/22)) ([b631439](https://github.com/altivy-it/PocketRelay/commit/b6314396ef9966ea2798f7075cf1de78377e7483))
+
 ## [0.6.0](https://github.com/altivy-it/PocketRelay/compare/v0.5.0...v0.6.0) (2026-12-07)
 
 
