@@ -14,7 +14,7 @@ internal sealed partial class ConversationRouter
         /chats [agente]         lista os chats do VS Code e as sessões do terminal abertas com o channel
         /conectar <chat> [agente] [teams|tudo]  conduz pelo canal um chat do VS Code ou uma sessão do terminal
         /espelho [teams|tudo]   mostra no canal só os turnos enviados daqui (teams) ou todos (tudo)
-        /sessoes                lista as sessões (* ativa, + acompanhada nesta conversa)
+        /sessoes                lista as sessões ([ativa] e [acompanhada] nesta conversa)
         /usar <repo|id>         escolhe a sessão ativa desta conversa (as outras continuam respondendo aqui)
         @<repo|id> <mensagem>   envia à sessão do repositório sem mudar a ativa
         /status                 mostra a sessão ativa e o modo das sessões do terminal
@@ -107,11 +107,12 @@ internal sealed partial class ConversationRouter
 
         var active = (await store.GetBindingAsync(input.Channel, input.ConversationId, cancellationToken))?.SessionId;
         var followed = (await store.GetFollowedAsync(input.Channel, input.ConversationId, cancellationToken)).ToHashSet(StringComparer.Ordinal);
-        var text = new StringBuilder("Sessões (mais recentes primeiro; * ativa, + acompanhada nesta conversa):");
+        var text = new StringBuilder("Sessões (mais recentes primeiro):");
         foreach (var session in sessions)
         {
-            var marker = session.Id == active ? "*" : followed.Contains(session.Id) ? "+" : "-";
-            _ = text.Append('\n').Append(marker).Append(' ').Append(Describe(session));
+            // O canal renderiza Markdown: "*", "+" e "-" no início da linha viram o mesmo marcador de lista.
+            var tag = session.Id == active ? "[ativa] " : followed.Contains(session.Id) ? "[acompanhada] " : string.Empty;
+            _ = text.Append("\n- ").Append(tag).Append(Describe(session));
         }
 
         await ReplyAsync(input, text.ToString(), active ?? string.Empty, cancellationToken);

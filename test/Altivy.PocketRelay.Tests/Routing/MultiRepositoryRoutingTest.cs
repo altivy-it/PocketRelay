@@ -89,8 +89,8 @@ public sealed class MultiRepositoryRoutingTest : IDisposable
         _channel.LastNotice.ShouldContain($"{api.ShortId} api claude");
         _received.ShouldHaveSingleItem().SessionId.ShouldBe(api.Id);
         await _router.HandleInputAsync(Input("/sessoes"), CancellationToken.None);
-        _channel.LastNotice.ShouldContain($"* {api.ShortId} api");
-        _channel.LastNotice.ShouldContain("+ ");
+        _channel.LastNotice.ShouldContain($"- [ativa] {api.ShortId} api");
+        _channel.LastNotice.ShouldContain("- [acompanhada] ");
     }
 
     [Fact]

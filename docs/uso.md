@@ -59,7 +59,7 @@ Digite no cartão de composição e clique **Enviar** (ou use os atalhos):
 | Comando | O que faz |
 | --- | --- |
 | `/nova <pasta> [agente]` | Cria uma sessão na pasta (relativa à pasta de projetos) e a torna ativa |
-| `/sessoes` | Lista as sessões com repositório e agente (`*` ativa, `+` acompanhada nesta conversa) |
+| `/sessoes` | Lista as sessões com repositório e agente (`[ativa]` e `[acompanhada]` nesta conversa) |
 | `/usar <repo\|id>` | Escolhe a sessão ativa pelo nome do repositório (`/usar api`) ou pelo id; as outras continuam respondendo aqui |
 | `@<repo\|id> <mensagem>` | Envia a mensagem à sessão do repositório sem mudar a ativa ([vários repositórios](#vários-repositórios)) |
 | `/status` | Mostra a sessão ativa (agente, pasta, estado), o modo ausente e como as sessões do terminal conversam (channels ou fluxo atual) |
