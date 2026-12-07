@@ -106,6 +106,7 @@ internal static class PocketRelayServiceRegistration
         _ = services.AddSingleton<IInteractionQueue, InteractionQueue>();
         _ = services.AddSingleton<SqliteSessionStore>();
         _ = services.AddSingleton<ISessionStore>(provider => provider.GetRequiredService<SqliteSessionStore>());
+        _ = services.AddSingleton<ISessionLabels>(provider => provider.GetRequiredService<SqliteSessionStore>());
         _ = services.AddSingleton<IChannelStateStore>(provider => provider.GetRequiredService<SqliteSessionStore>());
         _ = services.AddSingleton<IIdentityStore>(provider => provider.GetRequiredService<SqliteSessionStore>());
         _ = services.AddHostedService<InteractionDispatcher>();

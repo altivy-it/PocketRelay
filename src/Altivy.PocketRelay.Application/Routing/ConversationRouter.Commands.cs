@@ -14,8 +14,9 @@ internal sealed partial class ConversationRouter
         /chats [agente]         lista os chats do VS Code e as sessões do terminal abertas com o channel
         /conectar <chat> [agente] [teams|tudo]  conduz pelo canal um chat do VS Code ou uma sessão do terminal
         /espelho [teams|tudo]   mostra no canal só os turnos enviados daqui (teams) ou todos (tudo)
-        /sessoes                lista as sessões (* = ativa nesta conversa)
-        /usar <id>              escolhe a sessão ativa desta conversa
+        /sessoes                lista as sessões (* ativa, + acompanhada nesta conversa)
+        /usar <repo|id>         escolhe a sessão ativa desta conversa (as outras continuam respondendo aqui)
+        @<repo|id> <mensagem>   envia à sessão do repositório sem mudar a ativa
         /status                 mostra a sessão ativa e o modo das sessões do terminal
         /parar                  interrompe o turno em andamento
         /terminal               passa a sessão para o terminal e mostra o comando
@@ -28,7 +29,8 @@ internal sealed partial class ConversationRouter
         /esquecer <id>          remove uma identidade pareada
         /novo-cartao            publica um cartão de composição novo no fim da conversa
         /ajuda                  mostra esta ajuda
-        Qualquer outro texto vai para o agente da sessão ativa; use // para enviar um texto que começa com /.
+        Qualquer outro texto vai para o agente da sessão ativa; use // para enviar um texto que começa com /
+        e @@ para um texto que começa com @.
         """;
 
     private Task ExecuteAsync(RelayCommand command, ChannelInput input, CancellationToken cancellationToken) => command.Kind switch
@@ -104,10 +106,11 @@ internal sealed partial class ConversationRouter
         }
 
         var active = (await store.GetBindingAsync(input.Channel, input.ConversationId, cancellationToken))?.SessionId;
-        var text = new StringBuilder("Sessões (mais recentes primeiro):");
+        var followed = (await store.GetFollowedAsync(input.Channel, input.ConversationId, cancellationToken)).ToHashSet(StringComparer.Ordinal);
+        var text = new StringBuilder("Sessões (mais recentes primeiro; * ativa, + acompanhada nesta conversa):");
         foreach (var session in sessions)
         {
-            var marker = session.Id == active ? "*" : "-";
+            var marker = session.Id == active ? "*" : followed.Contains(session.Id) ? "+" : "-";
             _ = text.Append('\n').Append(marker).Append(' ').Append(Describe(session));
         }
 
@@ -335,15 +338,11 @@ internal sealed partial class ConversationRouter
     {
         if (command.Arguments.Count == 0)
         {
-            await ReplyAsync(input, $"Uso: {command.Name} <id>", string.Empty, cancellationToken);
+            await ReplyAsync(input, $"Uso: {command.Name} <repositório ou id>", string.Empty, cancellationToken);
             return null;
         }
 
-        var session = await store.FindAsync(command.Arguments[0], cancellationToken);
-        if (session is null)
-            await ReplyAsync(input, $"Sessão '{command.Arguments[0]}' não encontrada (inexistente ou id ambíguo). Use /sessoes.", string.Empty, cancellationToken);
-
-        return session;
+        return await FindTargetAsync(input, command.Arguments[0], cancellationToken);
     }
 
     private IConversationalAgent? FindConversationalAgent(string name)
@@ -362,7 +361,7 @@ internal sealed partial class ConversationRouter
     {
         var owner = session.Owner == SessionOwner.Terminal ? "terminal" : "relay";
         var mirror = session.MirrorAll ? " [espelho: tudo]" : string.Empty;
-        return $"{session.ShortId} {session.Agent} {session.Status} ({owner}) {session.Folder}{mirror}";
+        return $"{session.ShortId} {session.Repository} {session.Agent} {session.Status} ({owner}) {session.Folder}{mirror}";
     }
 
 }

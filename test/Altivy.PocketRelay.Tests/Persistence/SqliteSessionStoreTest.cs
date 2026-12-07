@@ -235,6 +235,32 @@ public sealed class SqliteSessionStoreTest : IDisposable
         _ = await Should.ThrowAsync<InvalidOperationException>(() => reopened.ListAsync(CancellationToken.None));
     }
 
+    [Fact]
+    public async Task ConversationKeepsFollowingSessionsAfterAnotherBecomesActive()
+    {
+        using var store = Store();
+        var api = AgentSession.Create("claude", "/home/u/projetos/api", s_now);
+        var web = AgentSession.Create("copilot", "/home/u/projetos/web/", s_now);
+        var other = AgentSession.Create("claude", "/home/u/projetos/docs", s_now);
+        foreach (var session in new[] { api, web, other })
+            await store.SaveAsync(session, CancellationToken.None);
+
+        await store.BindAsync(new ConversationBinding("teams", "chat-1", api.Id, s_now), CancellationToken.None);
+        await store.BindAsync(new ConversationBinding("teams", "chat-1", web.Id, s_now.AddMinutes(1)), CancellationToken.None);
+        await store.FollowAsync(new ConversationBinding("teams", "chat-2", api.Id, s_now.AddMinutes(2)), CancellationToken.None);
+
+        (await store.GetBindingAsync("teams", "chat-1", CancellationToken.None))!.SessionId.ShouldBe(web.Id);
+        (await store.GetBindingsAsync(api.Id, CancellationToken.None)).Select(binding => binding.ConversationId).ShouldBe(["chat-1", "chat-2"]);
+        (await store.GetFollowedAsync("teams", "chat-1", CancellationToken.None)).ShouldBe([web.Id, api.Id]);
+        (await store.GetFollowedAsync("teams", "chat-2", CancellationToken.None)).ShouldBe([api.Id]);
+        (await store.GetBindingAsync("teams", "chat-2", CancellationToken.None)).ShouldBeNull();
+
+        store.Describe(web.Id).ShouldBe($"web · copilot · {web.ShortId}");
+        using var reopened = Store();
+        reopened.Describe(api.Id).ShouldBe($"api · claude · {api.ShortId}");
+        reopened.Describe("ffffffff0000").ShouldBe("ffffffff");
+    }
+
     private SqliteSessionStore Store() =>
         new(TestData.Wrap(TestData.Options(options => options.Persistence.DatabaseFile = _file)));
 }

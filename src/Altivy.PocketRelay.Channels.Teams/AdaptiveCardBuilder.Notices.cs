@@ -17,15 +17,18 @@ internal sealed partial class AdaptiveCardBuilder
         if (Describe(conversationEvent) is not ({ } title, { } text))
             return [];
 
-        var session = conversationEvent.SessionId.Length > AgentSession.ShortIdLength
-            ? conversationEvent.SessionId[..AgentSession.ShortIdLength]
-            : conversationEvent.SessionId;
+        var session = conversationEvent.SessionId.Length == 0 || conversationEvent is TerminalNotice
+            ? ShortId(conversationEvent.SessionId)
+            : labels?.Describe(conversationEvent.SessionId) ?? ShortId(conversationEvent.SessionId);
         var footer = Footer(conversationEvent);
         var overhead = Size(Notice(title, session, string.Empty, footer, part: 1, parts: 1));
         var budget = Math.Max(MinimumChunkBytes, _cards.MaxCardBytes - overhead - PartLabelReserve);
         var chunks = Split(text.Length == 0 ? EmptyMessage : text, budget);
         return [.. chunks.Select((chunk, index) => Notice(title, session, chunk, index == chunks.Count - 1 ? footer : null, index + 1, chunks.Count))];
     }
+
+    private static string ShortId(string sessionId) =>
+        sessionId.Length > AgentSession.ShortIdLength ? sessionId[..AgentSession.ShortIdLength] : sessionId;
 
     /// <summary>Rodape do ultimo cartao: duracao e custo quando a resposta final vem junto com o fim do turno.</summary>
     internal static string? Footer(ConversationEvent conversationEvent) =>

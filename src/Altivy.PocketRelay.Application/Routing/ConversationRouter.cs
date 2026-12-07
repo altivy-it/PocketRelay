@@ -56,10 +56,12 @@ internal sealed partial class ConversationRouter(
         }
 
         CountMessage(input, command is null ? "forwarded" : "command");
-        if (command is null)
-            await ForwardAsync(input, CommandParser.MessageText(input.Text), cancellationToken);
-        else
+        if (command is not null)
             await ExecuteAsync(command, input, cancellationToken);
+        else if (SessionTargets.Split(input.Text) is var (target, text))
+            await ForwardToAsync(input, target, text, cancellationToken);
+        else
+            await ForwardAsync(input, CommandParser.MessageText(input.Text), cancellationToken);
     }
 
     private async Task PumpInputsAsync(CancellationToken cancellationToken)
@@ -81,13 +83,48 @@ internal sealed partial class ConversationRouter(
 
     private async Task ForwardAsync(ChannelInput input, string text, CancellationToken cancellationToken)
     {
-        var session = await ActiveSessionAsync(input, cancellationToken);
-        if (session is null)
-        {
+        if (await ActiveSessionAsync(input, cancellationToken) is { } session)
+            await SendToAsync(input, session, text, cancellationToken);
+        else
             await ReplyAsync(input, "Nenhuma sessão ativa nesta conversa. Use /nova <pasta> ou /usar <id>.", string.Empty, cancellationToken);
+    }
+
+    /// <summary><c>@alvo texto</c>: envia à sessão do repositório (ou id) sem mudar a sessão ativa.</summary>
+    private async Task ForwardToAsync(ChannelInput input, string target, string text, CancellationToken cancellationToken)
+    {
+        if (await FindTargetAsync(input, target, cancellationToken) is not { } session)
+            return;
+
+        if (text.Length == 0)
+        {
+            await ReplyAsync(input, $"Uso: @{target} <mensagem> (envia à sessão {session.Label} sem mudar a ativa).", session.Id, cancellationToken);
             return;
         }
 
+        // A resposta volta para esta conversa, mesmo que a sessão tenha sido criada em outra.
+        await store.FollowAsync(new ConversationBinding(input.Channel, input.ConversationId, session.Id, Now), cancellationToken);
+        await SendToAsync(input, session, text, cancellationToken);
+    }
+
+    /// <summary>Sessão pelo id (ou prefixo) ou pelo repositório; responde o motivo quando não há uma só.</summary>
+    private async Task<AgentSession?> FindTargetAsync(ChannelInput input, string target, CancellationToken cancellationToken)
+    {
+        if (await store.FindAsync(target, cancellationToken) is { } byId)
+            return byId;
+
+        var matches = SessionTargets.Match(await store.ListAsync(cancellationToken), target);
+        if (matches.Count == 1)
+            return matches[0];
+
+        var reason = matches.Count == 0
+            ? $"Sessão '{target}' não encontrada: use o nome do repositório ou o id de /sessoes."
+            : $"Há {matches.Count} sessões em execução de '{target}' ({string.Join(", ", matches.Select(session => session.ShortId))}): use o id.";
+        await ReplyAsync(input, reason, string.Empty, cancellationToken);
+        return null;
+    }
+
+    private async Task SendToAsync(ChannelInput input, AgentSession session, string text, CancellationToken cancellationToken)
+    {
         if (await RunningAgentAsync(input, session, cancellationToken) is not { } agent)
             return;
 
