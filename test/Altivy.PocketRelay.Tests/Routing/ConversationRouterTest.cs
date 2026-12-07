@@ -150,7 +150,7 @@ public sealed class ConversationRouterTest : IDisposable
         await router.HandleInputAsync(Input($"/usar {first.ShortId}"), CancellationToken.None);
         await router.HandleInputAsync(Input("/sessoes"), CancellationToken.None);
 
-        _channel.LastNotice.Split('\n').Single(line => line.StartsWith('*')).ShouldContain(first.ShortId);
+        _channel.LastNotice.Split('\n').Single(line => line.Contains("- [ativa] ")).ShouldContain(first.ShortId);
     }
 
     [Fact]
