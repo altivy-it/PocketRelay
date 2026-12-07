@@ -7,7 +7,14 @@ Description=Altivy Pocket Relay (sessoes remotas de agentes pelo Teams)
 After=network.target
 
 [Service]
-Type=simple
+# O Relay avisa o systemd quando terminou de iniciar (READY=1) e renova o watchdog a cada
+# verificacao de saude. Sem renovacao por WatchdogSec (Relay travado ou sem banco), o systemd
+# encerra e reinicia o servico; falhas de fora (Teams, VS Code) nao reiniciam nada.
+Type=notify
+NotifyAccess=main
+WatchdogSec=90
+WatchdogSignal=SIGTERM
+TimeoutStartSec=120
 WorkingDirectory=%h
 # ~/.local/bin para achar o claude; a aplicacao e self-contained e nao depende de .NET instalado.
 Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin

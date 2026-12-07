@@ -286,7 +286,7 @@ internal static class SetupCommand
         if (!service.HasSystemctl)
             throw new InvalidOperationException("systemctl não encontrado. Sem systemd de usuário, use o modo container (docs/container.md).");
 
-        if (context.Container.IsConfigured)
+        if (context.Container.IsConfigured || context.Quadlet.IsInstalled)
             await output.WriteLineAsync($"Atenção: existe {context.Layout.ContainerEnv}; não rode o container junto com o serviço (disputariam o mesmo cartão).");
 
         if (!terminal.Confirm("START", "Instalar e iniciar o serviço de usuário pocket-relay.service agora?", defaultValue: true))
@@ -314,14 +314,7 @@ internal static class SetupCommand
         }
 
         await output.WriteLineAsync($"Serviço ativo: {log.Split('\n').LastOrDefault(line => line.Contains("Relay iniciado", StringComparison.Ordinal))?.Trim()}");
-        if (!await service.HasLingerAsync(cancellationToken))
-        {
-            var linger = await service.EnableLingerAsync(cancellationToken);
-            await output.WriteLineAsync(linger.Succeeded
-                ? "Linger ligado: o serviço sobe no boot, sem login."
-                : "Linger não foi ligado (o sistema pode exigir um administrador: loginctl enable-linger <usuário>). Sem ele, o serviço roda enquanto você tiver uma sessão aberta.");
-        }
-
+        await EnsureLingerAsync(context, cancellationToken);
         return true;
     }
 
@@ -339,7 +332,7 @@ internal static class SetupCommand
         env.Set("RELAY_PROJECTS_DIR", options.Sessions.AllowedRoots.FirstOrDefault() ?? layout.Home);
         env.Set("RELAY_CLAUDE_DIR", Path.Combine(layout.Home, ".claude"));
         if (claude is not null)
-            env.Set("RELAY_CLAUDE_BIN", File.Exists(claude) ? new FileInfo(claude).ResolveLinkTarget(returnFinalTarget: true)?.FullName ?? claude : claude);
+            env.Set("RELAY_CLAUDE_BIN", RealFile(claude));
 
         env.Set("RELAY_IMAGE_TAG", layout.CurrentVersion() ?? ProductVersion.Current);
         foreach (var name in new[] { "HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY" })
@@ -355,14 +348,28 @@ internal static class SetupCommand
             env.Set(ContainerCompose.HooksDirectoryKey, hooks);
         }
 
+        if (options.EffectiveAgents().Any(agent => agent.Enabled && agent.Type == SourceTypes.Acp && agent.CommandLine()[0] == "copilot")
+            && runner.Find("copilot") is { } copilot)
+        {
+            env.Set(QuadletContainer.CopilotBinaryKey, RealFile(copilot));
+            env.Set(QuadletContainer.CopilotDirectoryKey, Path.Combine(layout.Home, ".copilot"));
+            PrivateFiles.EnsureDirectory(Path.Combine(layout.Home, ".copilot"));
+        }
+
         PrivateFiles.EnsureDirectory(Path.Combine(layout.DataDirectory, "home"));
         PrivateFiles.Write(layout.ContainerEnv, env.ToString());
-        await output.WriteLineAsync($"Variáveis do compose em {layout.ContainerEnv}.");
+        await output.WriteLineAsync($"Variáveis do container em {layout.ContainerEnv}.");
 
         var engine = compose.Engine() ?? throw new InvalidOperationException("Nem podman nem docker encontrados no PATH.");
 
         if (context.Service.IsInstalled)
             await output.WriteLineAsync("Atenção: o serviço pocket-relay.service também está instalado; não rode os dois juntos (pocket-relay uninstall remove o serviço).");
+
+        if (engine == "podman" && await context.Quadlet.IsSupportedAsync(cancellationToken))
+            return await StartQuadletAsync(context, cancellationToken);
+
+        if (engine == "podman")
+            await output.WriteLineAsync($"Podman {(await context.Quadlet.PodmanVersionAsync(cancellationToken))?.ToString() ?? "?"} sem Quadlet com healthcheck (exige {QuadletContainer.MinimumPodman}+ e systemd de usuário): usando o compose.");
 
         await output.WriteLineAsync($"Função para o ~/.bashrc (operação do dia a dia, docs/container.md):\n  {compose.ShellFunction(engine)}");
         if (!terminal.Confirm("START", $"Montar a imagem e subir o container agora ({engine} compose up -d --build)?", defaultValue: true))
@@ -377,6 +384,45 @@ internal static class SetupCommand
 
         return true;
     }
+
+    /// <summary>Monta a imagem, gera o Quadlet e inicia o <c>pocketrelay.service</c>, com linger para subir no boot.</summary>
+    private static async Task<bool?> StartQuadletAsync(SetupContext context, CancellationToken cancellationToken)
+    {
+        var (layout, terminal, output) = (context.Layout, context.Terminal, context.Output);
+        var quadlet = context.Quadlet;
+        if (!terminal.Confirm("START", $"Montar a imagem e iniciar o serviço {QuadletContainer.UnitName} (Quadlet do Podman, com healthcheck) agora?", defaultValue: true))
+        {
+            await quadlet.WriteAsync(EnvFile.Load(layout.ContainerEnv), cancellationToken);
+            await output.WriteLineAsync($"Quadlet gravado em {layout.QuadletFile}. Para iniciar: systemctl --user start {QuadletContainer.UnitName}");
+            return false;
+        }
+
+        var (started, error) = await quadlet.DeployAsync(layout.CurrentVersion() ?? ProductVersion.Current, cancellationToken);
+        if (!started)
+        {
+            await context.Error.WriteLineAsync(error);
+            return null;
+        }
+
+        await output.WriteLineAsync($"Serviço {QuadletContainer.UnitName} ativo e saudável ({layout.QuadletFile}). Log: podman logs -f pocketrelay");
+        await EnsureLingerAsync(context, cancellationToken);
+        return true;
+    }
+
+    private static async Task EnsureLingerAsync(SetupContext context, CancellationToken cancellationToken)
+    {
+        var service = context.Service;
+        if (await service.HasLingerAsync(cancellationToken))
+            return;
+
+        var linger = await service.EnableLingerAsync(cancellationToken);
+        await context.Output.WriteLineAsync(linger.Succeeded
+            ? "Linger ligado: o serviço sobe no boot, sem login."
+            : "Linger não foi ligado (o sistema pode exigir um administrador: loginctl enable-linger <usuário>). Sem ele, o serviço roda enquanto você tiver uma sessão aberta.");
+    }
+
+    private static string RealFile(string path) =>
+        File.Exists(path) ? new FileInfo(path).ResolveLinkTarget(returnFinalTarget: true)?.FullName ?? path : path;
 
     private static EnvFile Template(InstallLayout layout)
     {

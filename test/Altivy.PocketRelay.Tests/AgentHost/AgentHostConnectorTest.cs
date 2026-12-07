@@ -7,6 +7,7 @@ using Altivy.PocketRelay.Agents.AgentHost.Discovery;
 using Altivy.PocketRelay.Application.Agents;
 using Altivy.PocketRelay.Application.Configuration;
 using Altivy.PocketRelay.Application.Conversation;
+using Altivy.PocketRelay.Application.Health;
 using Altivy.PocketRelay.Domain.Conversation;
 using Altivy.PocketRelay.Domain.Interactions;
 using Altivy.PocketRelay.Domain.Sessions;
@@ -33,6 +34,7 @@ public sealed class AgentHostConnectorTest : IAsyncDisposable
     private const string Idle = """{"snapshot":{"resource":"ahp-chat:/chat-2","state":{"turns":[]}}}""";
 
     private readonly ConversationBus _bus = new();
+    private readonly HealthRegistry _health = new(TimeProvider.System);
     private readonly Mock<ISecretFileReader> _secrets = new();
     private readonly Mock<IChatDiscovery> _discovery = new();
     private readonly List<EchoConnection> _connections = [];
@@ -147,6 +149,8 @@ public sealed class AgentHostConnectorTest : IAsyncDisposable
         await WaitUntilAsync(() => _connections.Count == 2 && _connections[1].Requests.Count == 2);
 
         _connections[1].Requests[1].Parameters["channel"]!.GetValue<string>().ShouldBe(Chat);
+        await WaitUntilAsync(() => _health.Snapshot() is [{ State: HealthState.Healthy }]);
+        _health.Snapshot().ShouldHaveSingleItem().Name.ShouldBe($"agent-host:{SessionId[..8]}");
     }
 
     [Fact]
@@ -225,7 +229,8 @@ public sealed class AgentHostConnectorTest : IAsyncDisposable
         _bus,
         TimeProvider.System,
         TestData.Wrap(_options),
-        NullLoggerFactory.Instance);
+        NullLoggerFactory.Instance,
+        _health);
 
     private static StartSessionRequest Request() => new(SessionId, "/home/usuario/projetos/relay-homolog", Chat);
 

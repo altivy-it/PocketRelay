@@ -50,6 +50,9 @@ internal sealed class RelayOptions
 
     public SessionOptions Sessions { get; set; } = new();
 
+    /// <summary>Estado de saúde gravado para o <c>--health</c>, o healthcheck e o watchdog do systemd.</summary>
+    public HealthOptions Health { get; set; } = new();
+
     /// <summary>
     /// Quando verdadeiro (padrao), observa e registra pedidos sem publicar no Teams.
     /// O envio real exige <c>false</c> explicito na configuracao.
@@ -130,6 +133,32 @@ internal sealed class PersistenceOptions
             dataHome = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "share");
 
         return Path.Combine(dataHome, "pocketrelay", "pocketrelay.db");
+    }
+}
+
+/// <summary>
+/// Estado de saúde (S7-01): a cada <see cref="Interval"/> o Relay confere o banco e grava em
+/// <see cref="File"/> o estado dos componentes; o <c>--health</c> lê esse arquivo.
+/// </summary>
+internal sealed class HealthOptions
+{
+    public const string FileVariable = "RELAY_Relay__Health__File";
+
+    /// <summary>Caminho absoluto; vazio usa <c>$XDG_STATE_HOME/pocketrelay/health.json</c> (ou <c>~/.local/state/...</c>).</summary>
+    public string File { get; set; } = string.Empty;
+
+    public TimeSpan Interval { get; set; } = TimeSpan.FromSeconds(15);
+
+    public string ResolveFile() => string.IsNullOrWhiteSpace(File) ? DefaultFile() : File;
+
+    /// <summary>Caminho padrão, o mesmo calculado pelo <c>--health</c> sem configuração.</summary>
+    public static string DefaultFile()
+    {
+        var stateHome = Environment.GetEnvironmentVariable("XDG_STATE_HOME");
+        if (string.IsNullOrWhiteSpace(stateHome) || !Path.IsPathRooted(stateHome))
+            stateHome = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "state");
+
+        return Path.Combine(stateHome, "pocketrelay", "health.json");
     }
 }
 

@@ -1,5 +1,6 @@
 using Altivy.PocketRelay.Host;
 using Altivy.PocketRelay.Host.Diagnostics;
+using Altivy.PocketRelay.Host.Health;
 using Altivy.PocketRelay.Host.Setup;
 using Altivy.PocketRelay.Agents.AgentHost.Discovery;
 
@@ -13,6 +14,9 @@ if (!OperatingSystem.IsWindows() && SetupCommands.IsRequested(args))
     };
     return await SetupCommands.RunAsync(args, setupCancellation.Token);
 }
+
+if (!OperatingSystem.IsWindows() && HealthCommand.IsRequested(args))
+    return await HealthCommand.RunAsync(args, Console.Out, TimeProvider.System);
 
 if (ChatDiscoveryCommand.IsRequested(args))
     return await ChatDiscoveryCommand.RunAsync(args, Console.Out, Console.Error, CancellationToken.None);

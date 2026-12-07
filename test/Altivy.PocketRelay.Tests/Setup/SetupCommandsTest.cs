@@ -128,6 +128,7 @@ public sealed class SetupCommandsTest : IDisposable
         var answers = _sandbox.ServiceAnswers();
         answers["POCKETRELAY_MODE"] = "container";
         _ = _sandbox.Runner.With("podman");
+        PodmanVersion("4.9.4");
 
         (await RunAsync(["setup"], answers)).ShouldBe(0, _sandbox.Error.ToString());
 
@@ -138,6 +139,104 @@ public sealed class SetupCommandsTest : IDisposable
         File.Exists(Layout.UnitFile).ShouldBeFalse();
         _sandbox.Runner.Calls.ShouldContain(call => call.StartsWith("podman compose --env-file", StringComparison.Ordinal) && call.EndsWith("up -d --build", StringComparison.Ordinal));
         _sandbox.Output.ToString().ShouldContain("relay-compose() {");
+    }
+
+    [Fact]
+    public async Task SetupWithPodmanFiveInstallsTheQuadletWithAllConnectors()
+    {
+        var answers = _sandbox.ServiceAnswers();
+        answers["POCKETRELAY_MODE"] = "container";
+        answers["POCKETRELAY_AGENT_COPILOT"] = "true";
+        _ = _sandbox.Runner.With("podman", "copilot");
+        PodmanVersion("5.8.2");
+
+        (await RunAsync(["setup"], answers)).ShouldBe(0, _sandbox.Error.ToString());
+
+        var quadlet = await File.ReadAllTextAsync(Layout.QuadletFile);
+        quadlet.ShouldContain($"Image=localhost/pocketrelay:{ProductVersion.Current}");
+        quadlet.ShouldContain("HealthCmd=/opt/pocketrelay/Altivy.PocketRelay.Host --health");
+        quadlet.ShouldContain("Notify=healthy");
+        quadlet.ShouldContain("Volume=/usr/bin/copilot:/usr/local/bin/copilot:ro");
+        quadlet.ShouldContain($"Volume={_sandbox.Projects}:{_sandbox.Projects}");
+        File.Exists(Layout.UnitFile).ShouldBeFalse();
+        _sandbox.Runner.Calls.ShouldContain($"podman build -f container/Containerfile -t localhost/pocketrelay:{ProductVersion.Current} .");
+        _sandbox.Runner.Calls.ShouldContain("systemctl --user daemon-reload");
+        _sandbox.Runner.Calls.ShouldContain("systemctl --user restart pocketrelay.service");
+        _sandbox.Runner.Calls.ShouldNotContain(call => call.Contains("compose", StringComparison.Ordinal));
+        EnvFile.Load(Layout.ContainerEnv).Get(QuadletContainer.CopilotDirectoryKey).ShouldBe(Path.Combine(Layout.Home, ".copilot"));
+    }
+
+    [Fact]
+    public async Task QuadletUpgradeRebuildsTheImageAndUninstallRemovesIt()
+    {
+        var answers = _sandbox.ServiceAnswers();
+        answers["POCKETRELAY_MODE"] = "container";
+        _ = _sandbox.Runner.With("podman");
+        PodmanVersion("5.8.2");
+        _ = await RunAsync(["setup"], answers);
+        _ = _sandbox.Releases.Publish("9.0.0");
+
+        (await RunAsync(["upgrade"], null, InstalledLayout())).ShouldBe(0, _sandbox.Error.ToString());
+
+        _sandbox.Runner.Calls.ShouldContain("podman build -f container/Containerfile -t localhost/pocketrelay:9.0.0 .");
+        (await File.ReadAllTextAsync(Layout.QuadletFile)).ShouldContain("Image=localhost/pocketrelay:9.0.0");
+        EnvFile.Load(Layout.ContainerEnv).Get("RELAY_IMAGE_TAG").ShouldBe("9.0.0");
+
+        var yes = new Dictionary<string, string> { ["POCKETRELAY_UNINSTALL"] = "true" };
+        (await RunAsync(["uninstall"], yes, InstalledLayout())).ShouldBe(0, _sandbox.Error.ToString());
+        File.Exists(Layout.QuadletFile).ShouldBeFalse();
+        _sandbox.Runner.Calls.ShouldContain("systemctl --user stop pocketrelay.service");
+    }
+
+    [Fact]
+    public async Task QuadletUpgradeRollsBackWhenTheNewVersionIsNotHealthy()
+    {
+        var answers = _sandbox.ServiceAnswers();
+        answers["POCKETRELAY_MODE"] = "container";
+        _ = _sandbox.Runner.With("podman");
+        PodmanVersion("5.8.2");
+        _ = await RunAsync(["setup"], answers);
+        _ = _sandbox.Releases.Publish("9.0.0");
+        var previous = _sandbox.Runner.Handler;
+        var restarts = 0;
+        _sandbox.Runner.Handler = call => call == "systemctl --user restart pocketrelay.service" && ++restarts == 1
+            ? new ProcessResult(1, string.Empty, "Job failed")
+            : previous(call);
+
+        (await RunAsync(["upgrade"], null, InstalledLayout())).ShouldBe(1);
+
+        Layout.CurrentVersion().ShouldBe(ProductVersion.Current);
+        (await File.ReadAllTextAsync(Layout.QuadletFile)).ShouldContain($"Image=localhost/pocketrelay:{ProductVersion.Current}");
+    }
+
+    [Fact]
+    public void QuadletQuotesValuesWithSpacesAndMountsTheHooksSocket()
+    {
+        var env = EnvFile.Parse("""
+            RELAY_UID=1000
+            RELAY_GID=1000
+            RELAY_CONFIG_DIR=/home/ana/.config/relay
+            RELAY_DATA_DIR=/home/ana/.local/share/pocketrelay
+            RELAY_PROJECTS_DIR=/home/ana/meus projetos
+            RELAY_CLAUDE_DIR=/home/ana/.claude
+            RELAY_CLAUDE_BIN=/home/ana/.local/share/claude/versions/2.1.332
+            RELAY_IMAGE_TAG=0.7.0
+            RELAY_HOOKS_DIR=/run/user/1000/pocketrelay
+            """);
+
+        var quadlet = QuadletContainer.Render(env);
+
+        quadlet.ShouldContain("Environment=\"RELAY_Relay__Sessions__AllowedRoots__0=/home/ana/meus projetos\"");
+        quadlet.ShouldContain("Volume=/run/user/1000/pocketrelay:/run/pocketrelay");
+        quadlet.ShouldContain("Environment=RELAY_Relay__Health__File=/var/lib/pocketrelay/health.json");
+        quadlet.ShouldNotContain("copilot");
+        _ = Should.Throw<InvalidOperationException>(() => QuadletContainer.Render(EnvFile.Parse("RELAY_UID=1000")));
+    }
+
+    private void PodmanVersion(string version)
+    {
+        var previous = _sandbox.Runner.Handler;
+        _sandbox.Runner.Handler = call => call == "podman --version" ? new ProcessResult(0, $"podman version {version}", string.Empty) : previous(call);
     }
 
     [Fact]

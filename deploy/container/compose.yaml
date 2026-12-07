@@ -37,6 +37,8 @@ services:
     environment:
       # Banco SQLite (sessoes, vinculos, cartao aberto) e HOME do container no volume de dados.
       RELAY_Relay__Persistence__DatabaseFile: /var/lib/pocketrelay/pocketrelay.db
+      # Estado de saude lido pelo healthcheck (--health) e pelo pocket-relay doctor.
+      RELAY_Relay__Health__File: /var/lib/pocketrelay/health.json
       HOME: /var/lib/pocketrelay/home
       # Sessoes do Claude Code: pastas permitidas pelo caminho real e conversas do host.
       RELAY_Relay__Sessions__AllowedRoots__0: "${RELAY_PROJECTS_DIR:?defina RELAY_PROJECTS_DIR}"
@@ -45,6 +47,14 @@ services:
       HTTPS_PROXY: "${HTTPS_PROXY:-}"
       HTTP_PROXY: "${HTTP_PROXY:-}"
       NO_PROXY: "${NO_PROXY:-127.0.0.1,localhost}"
+    # O Relay grava o estado a cada 15 s; --health confere que ele esta vivo e com banco. O Docker
+    # so marca o container como unhealthy; o reinicio automatico vem do Quadlet (Podman, docs/container.md).
+    healthcheck:
+      test: ["CMD", "/opt/pocketrelay/Altivy.PocketRelay.Host", "--health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 1m
     volumes:
       - "${RELAY_CONFIG_DIR}:${RELAY_CONFIG_DIR}:ro"
       - "${RELAY_DATA_DIR:?defina RELAY_DATA_DIR}:/var/lib/pocketrelay"

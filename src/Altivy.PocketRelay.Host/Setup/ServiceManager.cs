@@ -144,8 +144,12 @@ internal sealed class ContainerCompose(InstallLayout layout, IProcessRunner runn
         if (engine == "podman")
             arguments.AddRange(["-f", "container/compose.podman.yaml"]);
 
-        if (IsConfigured && EnvFile.Load(layout.ContainerEnv).Get(HooksDirectoryKey) is { Length: > 0 })
+        var env = IsConfigured ? EnvFile.Load(layout.ContainerEnv) : EnvFile.Empty();
+        if (env.Get(HooksDirectoryKey) is { Length: > 0 })
             arguments.AddRange(["-f", "container/compose.hooks.yaml"]);
+
+        if (env.Get(QuadletContainer.CopilotBinaryKey) is { Length: > 0 })
+            arguments.AddRange(["-f", "container/compose.copilot.yaml"]);
 
         arguments.AddRange(command);
         return arguments;

@@ -10,6 +10,7 @@ using Altivy.PocketRelay.Application.Bridge;
 using Altivy.PocketRelay.Application.Channels;
 using Altivy.PocketRelay.Application.Configuration;
 using Altivy.PocketRelay.Application.Conversation;
+using Altivy.PocketRelay.Application.Health;
 using Altivy.PocketRelay.Application.Identity;
 using Altivy.PocketRelay.Application.Interactions;
 using Altivy.PocketRelay.Application.Presence;
@@ -17,6 +18,7 @@ using Altivy.PocketRelay.Application.Routing;
 using Altivy.PocketRelay.Application.Security;
 using Altivy.PocketRelay.Application.Sessions;
 using Altivy.PocketRelay.Channels.Teams;
+using Altivy.PocketRelay.Host.Health;
 using Altivy.PocketRelay.Persistence.Sqlite;
 using Microsoft.Extensions.Configuration.Memory;
 using Microsoft.Extensions.Options;
@@ -81,6 +83,8 @@ internal static class PocketRelayServiceRegistration
             .ConfigurePrimaryHttpMessageHandler((handler, _) => DisableRedirects(handler));
 
         _ = services.AddSingleton(TimeProvider.System);
+        _ = services.AddSingleton<HealthRegistry>();
+        _ = services.AddSingleton<IHealthReporter>(provider => provider.GetRequiredService<HealthRegistry>());
         _ = services.AddSingleton<ISecretFileReader, SecretFileReader>();
         _ = services.AddSingleton<ICorrelationTokenService>(provider =>
         {
@@ -108,6 +112,12 @@ internal static class PocketRelayServiceRegistration
         _ = services.AddHostedService<ConversationRouter>();
         _ = services.AddHostedService<AgentHostWorker>();
         _ = services.AddHostedService<AgentHostChatRecovery>();
+        if (!OperatingSystem.IsWindows())
+        {
+            _ = services.AddSingleton<ISystemdNotifier, SystemdNotifier>();
+            _ = services.AddHostedService<HealthWorker>();
+        }
+
         return services;
     }
 

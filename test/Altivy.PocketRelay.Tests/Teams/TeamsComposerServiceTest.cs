@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Altivy.PocketRelay.Application.Configuration;
+using Altivy.PocketRelay.Application.Health;
 using Altivy.PocketRelay.Application.Presence;
 using Altivy.PocketRelay.Application.Routing;
 using Altivy.PocketRelay.Channels.Teams;
@@ -21,6 +22,7 @@ public sealed class TeamsComposerServiceTest
     private readonly InMemorySessionStore _sessions = new();
     private readonly ChannelInputQueue _inputs = new();
     private readonly List<JsonObject> _posted = [];
+    private readonly HealthRegistry _health = new(TimeProvider.System);
 
     public TeamsComposerServiceTest() =>
         _ = _webhook.Setup(client => client.PostAsync(It.IsAny<JsonObject>(), It.IsAny<CancellationToken>()))
@@ -125,6 +127,9 @@ public sealed class TeamsComposerServiceTest
 
         (await RunCycleAsync()).ShouldBe(ComposerCycle.Failed);
         _state.Values.ShouldBeEmpty();
+        var health = _health.Snapshot().ShouldHaveSingleItem();
+        health.Name.ShouldBe(TeamsComposerService.HealthComponent);
+        health.State.ShouldBe(HealthState.Degraded);
     }
 
     [Fact]
@@ -266,7 +271,7 @@ public sealed class TeamsComposerServiceTest
         }));
         var poller = new WorkflowPoller(_webhook.Object, TimeProvider.System, options, NullLogger<WorkflowPoller>.Instance);
         return new TeamsComposerService(
-            new AdaptiveCardBuilder(options), poller, _inputs, _state, _sessions, new PresenceState(_state), TimeProvider.System, options, NullLogger<TeamsComposerService>.Instance);
+            new AdaptiveCardBuilder(options), poller, _inputs, _state, _sessions, new PresenceState(_state), TimeProvider.System, options, NullLogger<TeamsComposerService>.Instance, _health);
     }
 
     private static string Body(string token, string decision, string? command = null, string? message = null)

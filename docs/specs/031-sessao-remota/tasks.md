@@ -358,7 +358,25 @@ As fases 0 e 1 (diagnósticos, Teams Workflow e conector do Agent Host) foram co
 
 ## Fase 7: Operação e produto
 
-- [ ] S7-01 Serviço de usuário (Quadlet) com todos os conectores; restart e healthcheck.
+- [x] S7-01 Serviço de usuário (Quadlet) com todos os conectores; restart e healthcheck.
+  - 2026-12-07: estado de saúde no Relay. Os conectores informam o próprio estado: Teams,
+    cada chat do Agent Host e o socket dos hooks. Um worker confere o banco a cada 15 s e grava
+    `health.json` (`0600`). O modo `--health` lê esse arquivo e devolve `1` só com o Relay parado,
+    travado ou sem banco; falhas de fora ficam degradadas e não reiniciam nada. O serviço nativo
+    passou a `Type=notify` com `WatchdogSec=90`, e o `STATUS=` mostra o resumo.
+  - Com Podman 5+, o setup gera o `pocketrelay.container` (Quadlet) a partir do `container.env`.
+    Ele tem `HealthCmd=--health`, `HealthOnFailure=kill`, `Notify=healthy` e `Restart=always`, e
+    monta Claude Code, socket dos hooks, Copilot CLI (`acp`), rede do host (Agent Host) e Teams.
+    `upgrade` e `rollback` montam a imagem da versão e regeram o arquivo; se a versão nova não
+    ficar saudável, voltam para a anterior. `uninstall` remove o serviço e o `doctor` mostra o
+    estado e a saúde. O compose ganhou o mesmo healthcheck e o `compose.copilot.yaml`, e segue
+    como caminho do Docker e do Podman 4.
+  - Homologado no tux-lab (Podman 5.8.2, systemd 252) com o build da branch e cópia do banco:
+    - com `SIGSTOP` no Relay, o watchdog reiniciou o serviço nativo;
+    - no Quadlet, os quatro componentes ficaram saudáveis;
+    - o Copilot fez um turno real pelo container, com permissão recusada;
+    - o socket dos hooks respondeu ao cliente do host;
+    - com `SIGSTOP` no container, o healthcheck o matou e o systemd o subiu de novo.
 - [ ] S7-02 Métricas e logs sem conteúdo; runbook.
 - [ ] S7-03 Multiusuário (identidades e sessões separadas por usuário do host).
 - [x] S7-04 Empacotamento e licença do produto.

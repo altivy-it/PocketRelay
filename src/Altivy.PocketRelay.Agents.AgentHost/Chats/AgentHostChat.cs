@@ -3,6 +3,7 @@ using System.Text.Json;
 using Altivy.PocketRelay.Application.Agents;
 using Altivy.PocketRelay.Application.Configuration;
 using Altivy.PocketRelay.Application.Conversation;
+using Altivy.PocketRelay.Application.Health;
 using Altivy.PocketRelay.Domain.Conversation;
 using Altivy.PocketRelay.Domain.Interactions;
 
@@ -15,7 +16,8 @@ internal sealed record AgentHostRuntime(
     IConversationBus Bus,
     TimeProvider TimeProvider,
     AgentHostOptions Options,
-    ILoggerFactory Loggers);
+    ILoggerFactory Loggers,
+    IHealthReporter? Health = null);
 
 /// <summary>
 /// Um chat existente do VS Code conduzido por uma sessão do Relay. Mantém a própria conexão AHP
@@ -123,7 +125,14 @@ internal sealed partial class AgentHostChat : IAsyncDisposable
         }
 
         _lifetime.Dispose();
+        _runtime.Health?.Remove(HealthComponent);
     }
+
+    /// <summary>Componente no estado de saúde: um por chat conduzido.</summary>
+    internal string HealthComponent => $"agent-host:{SessionId[..8]}";
+
+    private void ReportDisconnected() =>
+        _runtime.Health?.Report(HealthComponent, HealthState.Degraded, "sem conexão com o Agent Host do VS Code; nova tentativa em instantes");
 
     private async Task RunAsync(CancellationToken cancellationToken)
     {
@@ -133,6 +142,7 @@ internal sealed partial class AgentHostChat : IAsyncDisposable
             {
                 await RunConnectionAsync(cancellationToken);
                 LogDisconnected(SessionId[..8], "closed");
+                ReportDisconnected();
             }
             catch (Exception exception) when (IsConnectionFailure(exception))
             {
@@ -140,6 +150,7 @@ internal sealed partial class AgentHostChat : IAsyncDisposable
                     return;
 
                 LogDisconnected(SessionId[..8], exception.GetType().Name);
+                ReportDisconnected();
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -182,6 +193,7 @@ internal sealed partial class AgentHostChat : IAsyncDisposable
         _session.Attach(connection);
         _ = _firstConnection.TrySetResult();
         LogConnected(SessionId[..8]);
+        _runtime.Health?.Report(HealthComponent, HealthState.Healthy, "conectado ao chat do VS Code");
 
         await foreach (var notification in connection.Notifications.ReadAllAsync(cancellationToken))
         {

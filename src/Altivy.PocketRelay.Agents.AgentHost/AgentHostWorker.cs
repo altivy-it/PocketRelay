@@ -2,6 +2,7 @@ using System.Net.WebSockets;
 using System.Text.Json;
 using Altivy.PocketRelay.Application.Bridge;
 using Altivy.PocketRelay.Application.Configuration;
+using Altivy.PocketRelay.Application.Health;
 using Altivy.PocketRelay.Domain.Interactions;
 using Microsoft.Extensions.Options;
 
@@ -19,8 +20,11 @@ internal sealed partial class AgentHostWorker(
     ISecretFileReader secretReader,
     TimeProvider timeProvider,
     IOptions<RelayOptions> options,
-    ILogger<AgentHostWorker> logger) : BackgroundService
+    ILogger<AgentHostWorker> logger,
+    IHealthReporter? health = null) : BackgroundService
 {
+    internal const string HealthComponent = "agent-host";
+
     private readonly AgentHostOptions _options = options.Value.AgentHost;
     // Só o chat fixo usa este worker; os chats de /conectar têm conexão própria (AgentHostChat).
     private readonly bool _enabled = options.Value.AgentHostSource() is not null && options.Value.AgentHost.ChatChannel.Length > 0;
@@ -40,10 +44,12 @@ internal sealed partial class AgentHostWorker(
             {
                 await RunConnectionAsync(stoppingToken);
                 LogDisconnected("closed");
+                health?.Report(HealthComponent, HealthState.Degraded, "sem conexão com o Agent Host do VS Code; nova tentativa em instantes");
             }
             catch (Exception exception) when (IsConnectionFailure(exception))
             {
                 LogDisconnected(exception.GetType().Name);
+                health?.Report(HealthComponent, HealthState.Degraded, "sem conexão com o Agent Host do VS Code; nova tentativa em instantes");
             }
             finally
             {
@@ -71,6 +77,7 @@ internal sealed partial class AgentHostWorker(
         await EnqueueAllAsync(tracker.Reset(ReadSnapshotState(subscription)), cancellationToken);
         session.Attach(connection);
         LogConnected();
+        health?.Report(HealthComponent, HealthState.Healthy, "conectado ao chat fixo do VS Code");
 
         await foreach (var notification in connection.Notifications.ReadAllAsync(cancellationToken))
         {

@@ -1,0 +1,10 @@
+# Copilot CLI (agente acp, "copilot --acp") com o Relay em container.
+#   echo "RELAY_COPILOT_BIN=$(readlink -f "$(command -v copilot)")" >> ~/.config/relay/container.env
+#   echo "RELAY_COPILOT_DIR=$HOME/.copilot" >> ~/.config/relay/container.env
+#   acrescente -f container/compose.copilot.yaml aos comandos do compose
+# O binario e a configuracao (login e sessoes) vem do host; o HOME do container e /var/lib/pocketrelay/home.
+services:
+  relay:
+    volumes:
+      - "${RELAY_COPILOT_BIN:?defina RELAY_COPILOT_BIN}:/usr/local/bin/copilot:ro"
+      - "${RELAY_COPILOT_DIR:?defina RELAY_COPILOT_DIR}:/var/lib/pocketrelay/home/.copilot"
