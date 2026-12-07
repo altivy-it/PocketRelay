@@ -13,6 +13,7 @@ internal sealed class InMemorySessionStore : ISessionStore
 {
     private readonly Dictionary<string, AgentSession> _sessions = new(StringComparer.Ordinal);
     private readonly Dictionary<(string Channel, string Conversation), ConversationBinding> _bindings = [];
+    private readonly Dictionary<(string Channel, string Conversation, string Session), ConversationBinding> _follows = [];
 
     public IReadOnlyCollection<AgentSession> Sessions => _sessions.Values;
 
@@ -40,6 +41,13 @@ internal sealed class InMemorySessionStore : ISessionStore
             throw new InvalidOperationException("sessao inexistente");
 
         _bindings[(binding.Channel, binding.ConversationId)] = binding;
+        _follows[(binding.Channel, binding.ConversationId, binding.SessionId)] = binding;
+        return Task.CompletedTask;
+    }
+
+    public Task FollowAsync(ConversationBinding binding, CancellationToken cancellationToken)
+    {
+        _follows[(binding.Channel, binding.ConversationId, binding.SessionId)] = binding;
         return Task.CompletedTask;
     }
 
@@ -47,7 +55,12 @@ internal sealed class InMemorySessionStore : ISessionStore
         Task.FromResult(_bindings.GetValueOrDefault((channel, conversationId)));
 
     public Task<IReadOnlyList<ConversationBinding>> GetBindingsAsync(string sessionId, CancellationToken cancellationToken) =>
-        Task.FromResult<IReadOnlyList<ConversationBinding>>([.. _bindings.Values.Where(binding => binding.SessionId == sessionId)]);
+        Task.FromResult<IReadOnlyList<ConversationBinding>>([.. _follows.Values.Where(binding => binding.SessionId == sessionId)]);
+
+    public Task<IReadOnlyList<string>> GetFollowedAsync(string channel, string conversationId, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<string>>(
+            [.. _follows.Values.Where(binding => binding.Channel == channel && binding.ConversationId == conversationId)
+                .OrderByDescending(binding => binding.UpdatedAt).Select(binding => binding.SessionId)]);
 }
 
 /// <summary>Canal que registra o que seria publicado.</summary>

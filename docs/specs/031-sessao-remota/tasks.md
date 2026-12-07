@@ -394,7 +394,17 @@ As fases 0 e 1 (diagnósticos, Teams Workflow e conector do Agent Host) foram co
     - `relay.log` de 1,1 MB e `0644` rodado para `.1`, os dois com `0600`;
     - `--health` e `--metrics` com os quatro componentes saudáveis;
     - formato JSON conferido.
-- [ ] S7-03 Multiusuário (identidades e sessões separadas por usuário do host).
+- [x] S7-03 Multiusuário (identidades e sessões separadas por usuário do host).
+  - 2026-12-07: decisão do usuário: o caso é **um usuário do host com vários repositórios**,
+    conversando pelo Teams sobre cada um. O isolamento entre usuários do host já vinha do desenho
+    (serviço de usuário, banco, secrets e socket por usuário).
+  - A conversa passa a acompanhar todas as sessões criadas, usadas ou endereçadas nela (tabela
+    `follows`, aditiva, sem mudar `user_version`, então o rollback para a 0.7.0 continua
+    abrindo o banco). Antes, ao criar ou usar outra sessão, as respostas da anterior deixavam de
+    chegar ao Teams.
+  - `@<repo|id> <mensagem>` envia à sessão sem mudar a ativa, e `/usar`, `/retomar` e afins
+    aceitam o nome do repositório. Os cartões mostram `repositório · agente · id`, e `/sessoes`
+    marca a ativa (`*`) e as acompanhadas (`+`).
 - [x] S7-04 Empacotamento e licença do produto.
   - 2026-12-02: licença MIT; releases com pacote Native AOT `linux-x64`/`linux-arm64`, SBOM SPDX,
     `SHA256SUMS` e atestação do GitHub (Groundwork); assistente `pocket-relay setup`, `doctor`,

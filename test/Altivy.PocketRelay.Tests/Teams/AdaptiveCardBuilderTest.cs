@@ -14,6 +14,21 @@ public sealed class AdaptiveCardBuilderTest
     private readonly AdaptiveCardBuilder _builder = new(TestData.Wrap(TestData.Options()));
 
     [Fact]
+    public void NoticeShowsRepositoryAgentAndShortIdOfTheSession()
+    {
+        var labels = new Moq.Mock<Altivy.PocketRelay.Application.Sessions.ISessionLabels>();
+        _ = labels.Setup(label => label.Describe("1a2b3c4d5e6f")).Returns("api · claude · 1a2b3c4d");
+        var builder = new AdaptiveCardBuilder(TestData.Wrap(TestData.Options()), labels.Object);
+
+        var notice = builder.BuildNotice(new Altivy.PocketRelay.Domain.Conversation.AgentText("1a2b3c4d5e6f", DateTimeOffset.UnixEpoch, "pronto", Final: true)).ShouldHaveSingleItem();
+        var terminal = builder.BuildNotice(new Altivy.PocketRelay.Domain.Conversation.TerminalNotice("9f8e7d6c5b4a", DateTimeOffset.UnixEpoch, "Aviso", "texto")).ShouldHaveSingleItem();
+
+        notice.ToJsonString().ShouldContain("api \\u00B7 claude \\u00B7 1a2b3c4d");
+        terminal.ToJsonString().ShouldContain("9f8e7d6c");
+        labels.Verify(label => label.Describe("9f8e7d6c5b4a"), Moq.Times.Never);
+    }
+
+    [Fact]
     public void ToolConfirmationOffersApproveAndDenyWithOpaqueReference()
     {
         var result = _builder.Build(TestData.ToolConfirmation(), s_correlation);

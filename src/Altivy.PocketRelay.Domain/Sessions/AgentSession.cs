@@ -41,6 +41,12 @@ internal sealed record AgentSession(
     /// <summary>Id curto exibido no canal e aceito pelos comandos.</summary>
     public string ShortId => Id[..ShortIdLength];
 
+    /// <summary>Nome da pasta da sessão (o repositório), usado para endereçar mensagens (<c>@api</c>).</summary>
+    public string Repository => Path.GetFileName(Path.TrimEndingDirectorySeparator(Folder));
+
+    /// <summary>Rótulo curto mostrado nos cartões: repositório, agente e id curto.</summary>
+    public string Label => $"{Repository} · {Agent} · {ShortId}";
+
     /// <summary>
     /// Espelhamento de uma conversa conduzida também fora do Relay (ex.: chat do VS Code):
     /// <see langword="false"/> mostra no canal só os turnos iniciados pelo canal; <see langword="true"/>, todos.

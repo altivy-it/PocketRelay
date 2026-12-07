@@ -14,7 +14,7 @@ namespace Altivy.PocketRelay.Persistence.Sqlite;
 /// Sessoes e vinculos em SQLite, num arquivo privado do usuario (pasta <c>0700</c>, arquivo <c>0600</c>).
 /// O esquema e versionado por <c>PRAGMA user_version</c> e aplicado na primeira abertura.
 /// </summary>
-internal sealed partial class SqliteSessionStore(IOptions<RelayOptions> options) : ISessionStore, IChannelStateStore, IIdentityStore, IDisposable
+internal sealed partial class SqliteSessionStore(IOptions<RelayOptions> options) : ISessionStore, ISessionLabels, IChannelStateStore, IIdentityStore, IDisposable
 {
     internal const int SchemaVersion = 4;
 
@@ -25,6 +25,7 @@ internal sealed partial class SqliteSessionStore(IOptions<RelayOptions> options)
 
     private readonly string _path = options.Value.Persistence.ResolveDatabaseFile();
     private readonly SemaphoreSlim _schemaGate = new(1, 1);
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> _labels = new(StringComparer.Ordinal);
     private bool _schemaReady;
 
     internal string DatabaseFile => _path;
@@ -52,6 +53,18 @@ internal sealed partial class SqliteSessionStore(IOptions<RelayOptions> options)
         _ = command.Parameters.AddWithValue("$updatedAt", Format(session.UpdatedAt));
         _ = command.Parameters.AddWithValue("$mirrorAll", session.MirrorAll ? 1 : 0);
         _ = await command.ExecuteNonQueryAsync(cancellationToken);
+        _labels[session.Id] = session.Label;
+    }
+
+    public string Describe(string sessionId)
+    {
+        if (_labels.TryGetValue(sessionId, out var label))
+            return label;
+
+        var session = GetAsync(sessionId, CancellationToken.None).GetAwaiter().GetResult();
+        return session is null
+            ? sessionId[..Math.Min(sessionId.Length, AgentSession.ShortIdLength)]
+            : _labels.GetOrAdd(sessionId, session.Label);
     }
 
     public async Task<AgentSession?> GetAsync(string id, CancellationToken cancellationToken)
@@ -95,7 +108,26 @@ internal sealed partial class SqliteSessionStore(IOptions<RelayOptions> options)
             INSERT INTO bindings (channel, conversation_id, session_id, updated_at)
             VALUES ($channel, $conversationId, $sessionId, $updatedAt)
             ON CONFLICT(channel, conversation_id) DO UPDATE SET
-              session_id = excluded.session_id, updated_at = excluded.updated_at
+              session_id = excluded.session_id, updated_at = excluded.updated_at;
+            INSERT INTO follows (channel, conversation_id, session_id, updated_at)
+            VALUES ($channel, $conversationId, $sessionId, $updatedAt)
+            ON CONFLICT(channel, conversation_id, session_id) DO UPDATE SET updated_at = excluded.updated_at;
+            """;
+        _ = command.Parameters.AddWithValue("$channel", binding.Channel);
+        _ = command.Parameters.AddWithValue("$conversationId", binding.ConversationId);
+        _ = command.Parameters.AddWithValue("$sessionId", binding.SessionId);
+        _ = command.Parameters.AddWithValue("$updatedAt", Format(binding.UpdatedAt));
+        _ = await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    public async Task FollowAsync(ConversationBinding binding, CancellationToken cancellationToken)
+    {
+        await using var connection = await OpenAsync(cancellationToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            INSERT INTO follows (channel, conversation_id, session_id, updated_at)
+            VALUES ($channel, $conversationId, $sessionId, $updatedAt)
+            ON CONFLICT(channel, conversation_id, session_id) DO UPDATE SET updated_at = excluded.updated_at
             """;
         _ = command.Parameters.AddWithValue("$channel", binding.Channel);
         _ = command.Parameters.AddWithValue("$conversationId", binding.ConversationId);
@@ -125,8 +157,11 @@ internal sealed partial class SqliteSessionStore(IOptions<RelayOptions> options)
         await using var connection = await OpenAsync(cancellationToken);
         await using var command = connection.CreateCommand();
         command.CommandText = """
-            SELECT channel, conversation_id, session_id, updated_at FROM bindings
-            WHERE session_id = $sessionId ORDER BY channel, conversation_id
+            SELECT channel, conversation_id, session_id, MAX(updated_at) FROM (
+              SELECT channel, conversation_id, session_id, updated_at FROM bindings WHERE session_id = $sessionId
+              UNION ALL
+              SELECT channel, conversation_id, session_id, updated_at FROM follows WHERE session_id = $sessionId)
+            GROUP BY channel, conversation_id ORDER BY channel, conversation_id
             """;
         _ = command.Parameters.AddWithValue("$sessionId", sessionId);
         var bindings = new List<ConversationBinding>();
@@ -135,6 +170,27 @@ internal sealed partial class SqliteSessionStore(IOptions<RelayOptions> options)
             bindings.Add(new ConversationBinding(reader.GetString(0), reader.GetString(1), reader.GetString(2), Parse(reader.GetString(3))));
 
         return bindings;
+    }
+
+    public async Task<IReadOnlyList<string>> GetFollowedAsync(string channel, string conversationId, CancellationToken cancellationToken)
+    {
+        await using var connection = await OpenAsync(cancellationToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT session_id FROM (
+              SELECT session_id, updated_at FROM follows WHERE channel = $channel AND conversation_id = $conversationId
+              UNION ALL
+              SELECT session_id, updated_at FROM bindings WHERE channel = $channel AND conversation_id = $conversationId)
+            GROUP BY session_id ORDER BY MAX(updated_at) DESC
+            """;
+        _ = command.Parameters.AddWithValue("$channel", channel);
+        _ = command.Parameters.AddWithValue("$conversationId", conversationId);
+        var sessions = new List<string>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+            sessions.Add(reader.GetString(0));
+
+        return sessions;
     }
 
     public async Task<string?> GetStateAsync(string channel, string key, CancellationToken cancellationToken)
@@ -352,6 +408,18 @@ internal sealed partial class SqliteSessionStore(IOptions<RelayOptions> options)
                 _ = await upgrade.ExecuteNonQueryAsync(cancellationToken);
             }
 
+            // Tabela só aditiva (S7-03), sem mudar user_version: as versões anteriores a ignoram e o
+            // rollback continua abrindo o banco.
+            await using var follows = connection.CreateCommand();
+            follows.CommandText = """
+                CREATE TABLE IF NOT EXISTS follows (
+                  channel TEXT NOT NULL,
+                  conversation_id TEXT NOT NULL,
+                  session_id TEXT NOT NULL REFERENCES sessions (id),
+                  updated_at TEXT NOT NULL,
+                  PRIMARY KEY (channel, conversation_id, session_id))
+                """;
+            _ = await follows.ExecuteNonQueryAsync(cancellationToken);
             _schemaReady = true;
         }
         finally

@@ -59,12 +59,13 @@ Digite no cartão de composição e clique **Enviar** (ou use os atalhos):
 | Comando | O que faz |
 | --- | --- |
 | `/nova <pasta> [agente]` | Cria uma sessão na pasta (relativa à pasta de projetos) e a torna ativa |
-| `/sessoes` | Lista as sessões (`*` = ativa nesta conversa) |
-| `/usar <id>` | Escolhe a sessão ativa |
+| `/sessoes` | Lista as sessões com repositório e agente (`*` ativa, `+` acompanhada nesta conversa) |
+| `/usar <repo\|id>` | Escolhe a sessão ativa pelo nome do repositório (`/usar api`) ou pelo id; as outras continuam respondendo aqui |
+| `@<repo\|id> <mensagem>` | Envia a mensagem à sessão do repositório sem mudar a ativa ([vários repositórios](#vários-repositórios)) |
 | `/status` | Mostra a sessão ativa (agente, pasta, estado), o modo ausente e como as sessões do terminal conversam (channels ou fluxo atual) |
 | `/parar` | Interrompe o turno em andamento; a sessão continua |
 | `/terminal` | Libera a sessão para o terminal e devolve o comando para continuar lá |
-| `/retomar [id]` | Traz a sessão de volta do terminal (ou de um encerramento) |
+| `/retomar [repo\|id]` | Traz a sessão de volta do terminal (ou de um encerramento) |
 | `/encerrar` | Encerra o processo da sessão; a conversa pode ser retomada |
 | `/ausente` | Liga o modo ausente: avisos e aprovações das sessões abertas no terminal chegam ao canal ([detalhes](agentes/claude-code.md#sessões-abertas-no-terminal-modo-ausente)) |
 | `/presente` | Desliga o modo ausente: as sessões do terminal voltam a ser tratadas só no terminal |
@@ -78,7 +79,7 @@ Digite no cartão de composição e clique **Enviar** (ou use os atalhos):
 | `/ajuda` | Mostra a ajuda |
 
 Qualquer outro texto vai para o agente da sessão ativa. Para enviar um texto que começa
-com `/`, use `//`. Os ids aceitam o prefixo curto de 8 caracteres.
+com `/`, use `//`; com `@`, use `@@`. Os ids aceitam o prefixo curto de 8 caracteres.
 
 ## Um dia de uso
 
@@ -94,6 +95,20 @@ com `/`, use `//`. Os ids aceitam o prefixo curto de 8 caracteres.
 
 Sem resposta dentro de `RequestTimeToLive` (15 min por padrão), o pedido de permissão é
 recusado: nenhuma ferramenta é aprovada sem um clique autorizado.
+
+## Vários repositórios
+
+Uma conversa do Teams conduz várias sessões ao mesmo tempo, uma por repositório (ou mais):
+
+1. `/nova api` e depois `/nova web`: as duas sessões rodam; a última criada fica ativa.
+2. Texto sem prefixo vai para a ativa (`web`). Para falar com outra sem trocar, comece com o
+   nome do repositório: `@api rode os testes`. Para trocar a ativa: `/usar api`.
+3. As respostas, os fins de turno e as permissões de **todas** as sessões acompanhadas chegam
+   à conversa, com o repositório no cartão: **Sessão** `api · claude · a68281fc`.
+4. `/sessoes` mostra qual está ativa (`*`) e quais a conversa acompanha (`+`).
+
+Com duas sessões em execução no mesmo repositório, `@api` pede o id (`@a68281fc ...`). Uma
+sessão deixa de mandar mensagens quando é encerrada (`/encerrar`).
 
 ## Passar a sessão para o terminal e voltar
 

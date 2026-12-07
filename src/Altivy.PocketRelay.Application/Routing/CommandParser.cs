@@ -92,7 +92,7 @@ internal static class CommandParser
     public static string MessageText(string text)
     {
         var trimmed = text.TrimStart();
-        return trimmed.StartsWith(Escape, StringComparison.Ordinal) ? trimmed[1..] : text;
+        return trimmed.StartsWith(Escape, StringComparison.Ordinal) || trimmed.StartsWith("@@", StringComparison.Ordinal) ? trimmed[1..] : text;
     }
 
     private static List<string> Tokenize(string text)

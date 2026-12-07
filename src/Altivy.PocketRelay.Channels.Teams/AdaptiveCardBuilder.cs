@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Altivy.PocketRelay.Application.Configuration;
 using Altivy.PocketRelay.Application.Json;
 using Altivy.PocketRelay.Application.Security;
+using Altivy.PocketRelay.Application.Sessions;
 using Altivy.PocketRelay.Domain.Interactions;
 using Microsoft.Extensions.Options;
 
@@ -68,7 +69,7 @@ internal interface IAdaptiveCardBuilder
     JsonObject BuildComposer(string token, Altivy.PocketRelay.Domain.Sessions.AgentSession? active, DateTimeOffset expiresAt, bool away = false);
 }
 
-internal sealed partial class AdaptiveCardBuilder(IOptions<RelayOptions> options) : IAdaptiveCardBuilder
+internal sealed partial class AdaptiveCardBuilder(IOptions<RelayOptions> options, ISessionLabels? labels = null) : IAdaptiveCardBuilder
 {
     private const string EmptyMessage = "(sem descrição)";
 
