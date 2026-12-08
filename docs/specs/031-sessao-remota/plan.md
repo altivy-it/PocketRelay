@@ -1,6 +1,6 @@
 # Plano 031: Altivy Pocket Relay, sessão remota de agentes pelo app de mensagens
 
-**Data**: 2026-11-30 | **Status**: Proposto | **Decisão**: [ADR-006](../../adr/adr-006-sessao-remota-multicanal.md)
+**Data**: 2026-11-30 | **Status**: Aceito (2026-12-07) | **Decisão**: [ADR-006](../../adr/adr-006-sessao-remota-multicanal.md)
 **Tarefas**: [tasks.md](tasks.md)
 
 ## Objetivo

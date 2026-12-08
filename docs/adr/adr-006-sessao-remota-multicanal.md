@@ -1,6 +1,6 @@
 # ADR-006: Sessão remota de agentes por apps de mensagem, em infraestrutura própria
 
-- **Status:** Proposto
+- **Status:** Aceito (2026-12-07)
 - **Data:** 2026-11-30
 - **Relação:** Amplia o [ADR-005](adr-005-fontes-de-agente.md) (fontes e cartão completo) e
   mantém o [ADR-004](adr-004-remote-copilot-teams.md) para o caminho Copilot no VS Code.
@@ -32,7 +32,7 @@ Fatos verificados no Claude Code 2.1.332 (`claude --help`):
 Copilot CLI 1.0.109 oferece `--acp` (Agent Client Protocol). O Agent Host do VS Code
 anuncia os harnesses Copilot, Claude e Codex por AHP (R009 da spec 029).
 
-## Decisão proposta
+## Decisão
 
 1. **O Relay vira o "Remote Control" próprio**, com o nome de produto **Altivy Pocket Relay**: um serviço no host do desenvolvedor
    (`servidor-dev`) que conecta **agentes** a **canais de mensagem**, com sessões, conversa,
@@ -94,3 +94,20 @@ anuncia os harnesses Copilot, Claude e Codex por AHP (R009 da spec 029).
 
 Critérios R-1 a R-8 do plano 031 com Claude Code e Teams antes de aceitar o ADR; cada
 conector novo (agente ou canal) é homologado à parte.
+
+## Aceite
+
+Aceito em 2026-12-07, com a versão 0.8.0 instalada pelo pacote de release no `servidor-dev`.
+As evidências estão no [tasks.md do plano 031](../specs/031-sessao-remota/tasks.md):
+
+- **R-1 a R-8** com Claude Code e Teams (S3-09). R-7 é coberto por testes, porque no Teams o
+  canal é o chat 1:1 com o bot do Workflow e outra pessoa não vê os cartões.
+- **R-1 a R-6** com Copilot, pelo `acp` (S5-03 e S5-04), e chats do VS Code pelo `agent-host` (S5-01 e S5-02).
+- **Operação**: serviço de usuário e Quadlet com watchdog e healthcheck (S7-01), métricas, logs
+  sem conteúdo, rotação e runbook (S7-02), vários repositórios na mesma conversa (S7-03) e
+  pacote de release com `setup`, `doctor`, `upgrade` e `rollback` (S7-04).
+
+O aceite vale para a arquitetura e para os conectores homologados: `claude-code`, `acp`,
+`agent-host`, `hooks` e `teams-workflow`. Cada conector novo continua homologado à parte, como
+diz a seção Validação: `codex` (S6-02), `slack` e `telegram` (S4-05), e `whatsapp` depois de um
+gateway aprovado. O canal `channels` do Claude Code segue bloqueado pela organização (S3-10).

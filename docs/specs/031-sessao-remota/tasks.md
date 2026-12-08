@@ -404,10 +404,16 @@ As fases 0 e 1 (diagnósticos, Teams Workflow e conector do Agent Host) foram co
     chegar ao Teams.
   - `@<repo|id> <mensagem>` envia à sessão sem mudar a ativa, e `/usar`, `/retomar` e afins
     aceitam o nome do repositório. Os cartões mostram `repositório · agente · id`, e `/sessoes`
-    marca a ativa (`*`) e as acompanhadas (`+`).
+    marca a ativa (`[ativa]`) e as acompanhadas (`[acompanhada]`). Os primeiros marcadores
+    (`*` e `+`) viravam marcadores de lista no Teams e foram trocados na 0.8.0-rc.2.
+  - Homologado pelo Teams na 0.8.0: `/nova` em dois repositórios, mensagem sem `@` para a ativa,
+    `@<repo>` para a outra sem mudar a ativa e `/sessoes` com os dois rótulos.
 - [x] S7-04 Empacotamento e licença do produto.
   - 2026-12-02: licença MIT; releases com pacote Native AOT `linux-x64`/`linux-arm64`, SBOM SPDX,
     `SHA256SUMS` e atestação do GitHub (Groundwork); assistente `pocket-relay setup`, `doctor`,
     `upgrade`, `rollback` e `uninstall`; instalação pelo Ansible (`workstation-ansible`, tag
     `pocket-relay`, método `release`).
-- [ ] S7-05 Aceite do ADR-006.
+- [x] S7-05 Aceite do ADR-006.
+  - 2026-12-07: ADR-006 aceito com a 0.8.0, para os conectores homologados (`claude-code`, `acp`,
+    `agent-host`, `hooks`, `teams-workflow`). `codex`, `slack`, `telegram` e `whatsapp` seguem
+    com a homologação própria (S6-02, S4-05).
