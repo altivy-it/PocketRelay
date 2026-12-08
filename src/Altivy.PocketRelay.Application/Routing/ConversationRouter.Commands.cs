@@ -22,6 +22,7 @@ internal sealed partial class ConversationRouter
         /terminal               passa a sessão para o terminal e mostra o comando
         /retomar [id]           traz a sessão de volta do terminal
         /encerrar               encerra a sessão (pode ser retomada depois)
+        /excluir <repo|id>      encerra e remove a sessão da lista (o histórico do agente fica)
         /ausente                envia ao canal avisos e aprovações das sessões abertas no terminal
         /presente               volta a tratar as sessões do terminal só no terminal
         /parear <código>        autoriza esta identidade com o código gerado por --pair no host
@@ -43,6 +44,7 @@ internal sealed partial class ConversationRouter
         CommandKind.Terminal => HandOffAsync(input, cancellationToken),
         CommandKind.Resume => ResumeAsync(command, input, cancellationToken),
         CommandKind.End => EndAsync(input, cancellationToken),
+        CommandKind.Delete => DeleteAsync(command, input, cancellationToken),
         CommandKind.Help => ReplyAsync(input, HelpText, string.Empty, cancellationToken),
         CommandKind.Away => SetPresenceAsync(input, away: true, cancellationToken),
         CommandKind.Present => SetPresenceAsync(input, away: false, cancellationToken),
@@ -288,6 +290,25 @@ internal sealed partial class ConversationRouter
         await agent.StopAsync(session, cancellationToken);
         await store.SaveAsync(session with { Status = SessionStatus.Stopped, UpdatedAt = Now }, cancellationToken);
         await ReplyAsync(input, $"Sessão {session.ShortId} encerrada. Para continuar a conversa: /retomar {session.ShortId}", session.Id, cancellationToken);
+    }
+
+    /// <summary>
+    /// Encerra o processo do agente, se houver, e remove a sessão do Relay com os vínculos e
+    /// acompanhamentos. A conversa no agente (ex.: o histórico do Claude Code) não é apagada.
+    /// </summary>
+    private async Task DeleteAsync(RelayCommand command, ChannelInput input, CancellationToken cancellationToken)
+    {
+        if (await FindSessionAsync(command, input, cancellationToken) is not { } session)
+            return;
+
+        var active = (await store.GetBindingAsync(input.Channel, input.ConversationId, cancellationToken))?.SessionId == session.Id;
+        if (session.Owner == SessionOwner.Relay && agents.TryGet<IConversationalAgent>(session.Agent, out var agent))
+            await agent.StopAsync(session, cancellationToken);
+
+        _ = await store.DeleteAsync(session.Id, cancellationToken);
+        LogDeleted(session.ShortId, session.Agent);
+        var next = active ? " Esta conversa ficou sem sessão ativa: use /usar <repo|id> ou /nova <pasta>." : string.Empty;
+        await ReplyAsync(input, $"Sessão {session.ShortId} ({session.Repository} · {session.Agent}) excluída do Relay.{next}", string.Empty, cancellationToken);
     }
 
     /// <summary>Inicia o processo do agente e grava o resultado; em falha, marca a sessao como <c>Failed</c>.</summary>

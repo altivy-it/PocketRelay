@@ -136,6 +136,25 @@ internal sealed partial class SqliteSessionStore(IOptions<RelayOptions> options)
         _ = await command.ExecuteNonQueryAsync(cancellationToken);
     }
 
+    public async Task<bool> DeleteAsync(string sessionId, CancellationToken cancellationToken)
+    {
+        await using var connection = await OpenAsync(cancellationToken);
+        await using var transaction = (SqliteTransaction)await connection.BeginTransactionAsync(cancellationToken);
+        await using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = """
+            DELETE FROM follows WHERE session_id = $sessionId;
+            DELETE FROM bindings WHERE session_id = $sessionId;
+            DELETE FROM sessions WHERE id = $sessionId;
+            SELECT changes();
+            """;
+        _ = command.Parameters.AddWithValue("$sessionId", sessionId);
+        var deleted = Convert.ToInt64(await command.ExecuteScalarAsync(cancellationToken), System.Globalization.CultureInfo.InvariantCulture) > 0;
+        await transaction.CommitAsync(cancellationToken);
+        _ = _labels.TryRemove(sessionId, out _);
+        return deleted;
+    }
+
     public async Task<ConversationBinding?> GetBindingAsync(string channel, string conversationId, CancellationToken cancellationToken)
     {
         await using var connection = await OpenAsync(cancellationToken);

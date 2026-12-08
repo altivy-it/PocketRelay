@@ -94,6 +94,34 @@ public sealed class MultiRepositoryRoutingTest : IDisposable
     }
 
     [Fact]
+    public async Task DeleteStopsTheAgentAndRemovesTheSessionKeepingTheActiveOne()
+    {
+        var (api, web) = await TwoRepositoriesAsync();
+
+        await _router.HandleInputAsync(Input("/excluir api"), CancellationToken.None);
+
+        _agent.Verify(agent => agent.StopAsync(It.Is<AgentSession>(session => session.Id == api.Id), It.IsAny<CancellationToken>()), Times.Once);
+        _channel.LastNotice.ShouldContain($"Sessão {api.ShortId} (api · claude) excluída");
+        _channel.LastNotice.ShouldNotContain("sem sessão ativa");
+        _store.Sessions.ShouldHaveSingleItem().Id.ShouldBe(web.Id);
+        (await _store.GetFollowedAsync("teams", "chat-1", CancellationToken.None)).ShouldBe([web.Id]);
+        (await _store.GetBindingAsync("teams", "chat-1", CancellationToken.None))!.SessionId.ShouldBe(web.Id);
+    }
+
+    [Fact]
+    public async Task DeletingTheActiveSessionLeavesTheConversationWithoutOne()
+    {
+        var (_, web) = await TwoRepositoriesAsync();
+
+        await _router.HandleInputAsync(Input($"/excluir {web.ShortId}"), CancellationToken.None);
+        await _router.HandleInputAsync(Input("oi"), CancellationToken.None);
+
+        (await _store.GetBindingAsync("teams", "chat-1", CancellationToken.None)).ShouldBeNull();
+        _received.ShouldBeEmpty();
+        _channel.Notices.ShouldContain(notice => notice.Contains("ficou sem sessão ativa"));
+    }
+
+    [Fact]
     public async Task UnknownOrAmbiguousTargetIsExplainedAndNothingIsSent()
     {
         _ = await TwoRepositoriesAsync();

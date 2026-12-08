@@ -261,6 +261,30 @@ public sealed class SqliteSessionStoreTest : IDisposable
         reopened.Describe("ffffffff0000").ShouldBe("ffffffff");
     }
 
+    [Fact]
+    public async Task DeleteRemovesTheSessionWithItsBindingsAndFollows()
+    {
+        using var store = Store();
+        var api = AgentSession.Create("claude", "/home/u/projetos/api", s_now);
+        var web = AgentSession.Create("claude", "/home/u/projetos/web", s_now);
+        await store.SaveAsync(api, CancellationToken.None);
+        await store.SaveAsync(web, CancellationToken.None);
+        await store.BindAsync(new ConversationBinding("teams", "chat-1", web.Id, s_now), CancellationToken.None);
+        await store.BindAsync(new ConversationBinding("teams", "chat-1", api.Id, s_now.AddMinutes(1)), CancellationToken.None);
+        await store.FollowAsync(new ConversationBinding("teams", "chat-2", api.Id, s_now), CancellationToken.None);
+        _ = store.Describe(api.Id);
+
+        (await store.DeleteAsync(api.Id, CancellationToken.None)).ShouldBeTrue();
+        (await store.DeleteAsync(api.Id, CancellationToken.None)).ShouldBeFalse();
+
+        (await store.GetAsync(api.Id, CancellationToken.None)).ShouldBeNull();
+        (await store.GetBindingAsync("teams", "chat-1", CancellationToken.None)).ShouldBeNull();
+        (await store.GetBindingsAsync(api.Id, CancellationToken.None)).ShouldBeEmpty();
+        (await store.GetFollowedAsync("teams", "chat-1", CancellationToken.None)).ShouldBe([web.Id]);
+        (await store.GetFollowedAsync("teams", "chat-2", CancellationToken.None)).ShouldBeEmpty();
+        store.Describe(api.Id).ShouldBe(api.ShortId);
+    }
+
     private SqliteSessionStore Store() =>
         new(TestData.Wrap(TestData.Options(options => options.Persistence.DatabaseFile = _file)));
 }

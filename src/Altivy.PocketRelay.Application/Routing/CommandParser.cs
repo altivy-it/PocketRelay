@@ -23,6 +23,7 @@ internal enum CommandKind
     Chats = 16,
     Attach = 17,
     Mirror = 18,
+    Delete = 19,
 }
 
 /// <summary>Comando do Relay digitado no canal.</summary>
@@ -54,6 +55,8 @@ internal static class CommandParser
         ["/resume"] = CommandKind.Resume,
         ["/encerrar"] = CommandKind.End,
         ["/end"] = CommandKind.End,
+        ["/excluir"] = CommandKind.Delete,
+        ["/delete"] = CommandKind.Delete,
         ["/ajuda"] = CommandKind.Help,
         ["/help"] = CommandKind.Help,
         ["/ausente"] = CommandKind.Away,

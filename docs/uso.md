@@ -67,6 +67,7 @@ Digite no cartão de composição e clique **Enviar** (ou use os atalhos):
 | `/terminal` | Libera a sessão para o terminal e devolve o comando para continuar lá |
 | `/retomar [repo\|id]` | Traz a sessão de volta do terminal (ou de um encerramento) |
 | `/encerrar` | Encerra o processo da sessão; a conversa pode ser retomada |
+| `/excluir <repo\|id>` | Encerra a sessão e a remove do Relay (lista, vínculos e acompanhamentos); o histórico no agente continua ([parar e excluir](#parar-encerrar-e-excluir-sessões)) |
 | `/ausente` | Liga o modo ausente: avisos e aprovações das sessões abertas no terminal chegam ao canal ([detalhes](agentes/claude-code.md#sessões-abertas-no-terminal-modo-ausente)) |
 | `/presente` | Desliga o modo ausente: as sessões do terminal voltam a ser tratadas só no terminal |
 | `/parear <código>` | Autoriza a sua identidade com o código gerado no host por `--pair` ([detalhes](configuracao.md#identidades-e-pareamento)) |
@@ -105,10 +106,24 @@ Uma conversa do Teams conduz várias sessões ao mesmo tempo, uma por repositór
    nome do repositório: `@api rode os testes`. Para trocar a ativa: `/usar api`.
 3. As respostas, os fins de turno e as permissões de **todas** as sessões acompanhadas chegam
    à conversa, com o repositório no cartão: **Sessão** `api · claude · a68281fc`.
-4. `/sessoes` mostra qual está ativa (`*`) e quais a conversa acompanha (`+`).
+4. `/sessoes` mostra qual está ativa (`[ativa]`) e quais a conversa acompanha (`[acompanhada]`).
 
 Com duas sessões em execução no mesmo repositório, `@api` pede o id (`@a68281fc ...`). Uma
 sessão deixa de mandar mensagens quando é encerrada (`/encerrar`).
+
+### Parar, encerrar e excluir sessões
+
+| Para | Use | A sessão depois |
+| --- | --- | --- |
+| Cortar a resposta em andamento | `/parar` | Continua ativa, esperando a próxima mensagem |
+| Parar o agente | `/encerrar` | Fica na lista como `Stopped`; `/retomar <repo\|id>` volta com o histórico |
+| Tirar a sessão do Relay | `/excluir <repo\|id>` | Sai da lista e para de mandar mensagens; não dá para `/retomar` |
+| Desligar o Relay inteiro | `systemctl --user stop pocket-relay.service` | Todas param; com `start` as sessões e vínculos voltam |
+
+`/parar` e `/encerrar` valem para a sessão ativa: para outra, use `/usar <repo>` antes.
+`/excluir` aceita qualquer sessão; se for a ativa, a conversa fica sem sessão ativa até um
+`/usar` ou `/nova`. A conversa do agente não é apagada: no Claude Code, por exemplo, ela
+continua em `claude --resume`.
 
 ## Passar a sessão para o terminal e voltar
 
