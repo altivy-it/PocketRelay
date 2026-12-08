@@ -32,6 +32,9 @@ internal interface ISessionStore
 
     /// <summary>Ids das sessoes acompanhadas por uma conversa, a mais recente primeiro.</summary>
     Task<IReadOnlyList<string>> GetFollowedAsync(string channel, string conversationId, CancellationToken cancellationToken);
+
+    /// <summary>Remove a sessão com os vínculos e acompanhamentos dela; <see langword="false"/> se não existia.</summary>
+    Task<bool> DeleteAsync(string sessionId, CancellationToken cancellationToken);
 }
 
 /// <summary>Rótulo das sessões para os cartões dos canais (<see cref="AgentSession.Label"/>).</summary>

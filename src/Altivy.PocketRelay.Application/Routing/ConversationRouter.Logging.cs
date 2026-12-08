@@ -28,4 +28,7 @@ internal sealed partial class ConversationRouter
 
     [LoggerMessage(EventId = 2205, Level = LogLevel.Error, Message = "Falha ao iniciar o agente {Agent}: {ExceptionType}.")]
     private partial void LogStartFailed(string agent, string exceptionType);
+
+    [LoggerMessage(EventId = 2209, Level = LogLevel.Information, Message = "Sessão {SessionId} ({Agent}) excluída pelo canal.")]
+    private partial void LogDeleted(string sessionId, string agent);
 }

@@ -61,6 +61,17 @@ internal sealed class InMemorySessionStore : ISessionStore
         Task.FromResult<IReadOnlyList<string>>(
             [.. _follows.Values.Where(binding => binding.Channel == channel && binding.ConversationId == conversationId)
                 .OrderByDescending(binding => binding.UpdatedAt).Select(binding => binding.SessionId)]);
+
+    public Task<bool> DeleteAsync(string sessionId, CancellationToken cancellationToken)
+    {
+        foreach (var key in _follows.Keys.Where(key => key.Session == sessionId).ToList())
+            _ = _follows.Remove(key);
+
+        foreach (var key in _bindings.Where(entry => entry.Value.SessionId == sessionId).Select(entry => entry.Key).ToList())
+            _ = _bindings.Remove(key);
+
+        return Task.FromResult(_sessions.Remove(sessionId));
+    }
 }
 
 /// <summary>Canal que registra o que seria publicado.</summary>
