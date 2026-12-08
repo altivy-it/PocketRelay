@@ -3,6 +3,11 @@
 **Plano**: [plan.md](plan.md) | **ADR**: [ADR-006](../../adr/adr-006-sessao-remota-multicanal.md)
 As fases 0 e 1 (diagnósticos, Teams Workflow e conector do Agent Host) foram concluídas.
 
+**Situação em 2026-12-08 (0.9.0):** fases 2, 3, 5 e 7 concluídas e ADR-006 aceito. O plano
+fica em espera por decisão do usuário. Itens abertos: S3-10 (channels, bloqueado pela
+organização), fase 4 (Telegram, Slack e WhatsApp, em espera pela D3) e fase 6 (Codex, depende
+de conta aprovada).
+
 ## Fase 2: Sessões e canais
 
 - [x] S2-01a D1: nome do produto **Altivy Pocket Relay** (2026-11-30).
