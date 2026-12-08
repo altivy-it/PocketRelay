@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.8.0](https://github.com/altivy-it/PocketRelay/compare/v0.7.0...v0.8.0) (2026-12-07)
+
+
+### Adicionado
+
+* **sessoes:** vários repositórios na mesma conversa, com [@repo](https://github.com/repo) e sessões acompanhadas (S7-03) ([#25](https://github.com/altivy-it/PocketRelay/issues/25)) ([881ae9f](https://github.com/altivy-it/PocketRelay/commit/881ae9fdc5441b10b59d10301a4773fc8fe00c47))
+
+
+### Corrigido
+
+* **sessoes:** marcar sessão ativa e acompanhada com rótulo em texto no /sessoes ([#27](https://github.com/altivy-it/PocketRelay/issues/27)) ([67c7cb1](https://github.com/altivy-it/PocketRelay/commit/67c7cb1ec245342ac43c1da690b1b0e24bd5989b))
+
 ## [0.7.0](https://github.com/altivy-it/PocketRelay/compare/v0.6.0...v0.7.0) (2026-12-07)
 
 
